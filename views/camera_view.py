@@ -374,6 +374,7 @@ class CameraView(QtWidgets.QWidget):
         (see unreachable_mask). Drawn as one small image stretched over the frame."""
         self._mask = None if mask is None else np.asarray(mask, dtype=bool)
         if self._mask is None or not self._mask.any():
+            self._mask = None            # nothing drawn: _stretch_mask must not stretch an empty image
             self._unreach.setVisible(False)
             return
         # Hatched, so it reads as 'not here' without colour; still one small image.

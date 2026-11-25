@@ -100,3 +100,16 @@ def test_click_reports_image_px_of_the_point_under_the_pointer():
     v._on_click(ev)
     v.close()
     assert got == [(300.0, 200.0, int(QtCore.Qt.ControlModifier))]
+
+
+def test_rotating_with_the_whole_frame_reachable_does_not_throw():
+    """With every pixel reachable no shading image is ever drawn. A rotation then
+    stretched that empty image and raised TypeError in pyqtgraph's setRect, so the
+    rotation was half applied and the log showed 'Unexpected error'."""
+    v = CameraView()
+    v.show_frame(FRAME)
+    v.paint_now()
+    v.set_unreachable(np.zeros((10, 10), dtype=bool))      # all reachable
+    v.set_geometry(DisplayGeometry(rotation_k=-1, flip_x=False, flip_y=True))
+    assert v.frame_size() == (1080, 1440)
+    assert not v._unreach.isVisible()
