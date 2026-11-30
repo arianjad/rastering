@@ -59,4 +59,4 @@ and progress about once a second. `stage.py` is the one check for every move.
 QT_QPA_PLATFORM=offscreen QT_QPA_FONTDIR=C:/Windows/Fonts ZMQ_V2_REQUIRED=1 py -3.13 -m pytest -q -p no:cacheprovider tests
 ```
 
-No hardware, no camera, no network port: safe to run while the lab's GUI runs (about 15 s).
+No hardware, no camera, no network port: safe to run while the lab's GUI runs.
