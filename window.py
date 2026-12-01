@@ -36,8 +36,10 @@ SETUP, PATTERN, RUN = range(3)
 LEFT_WIDTH = 600          # left column [logical px]
 # The window at start [logical px]. With the 600 px column, the image of a landscape frame (the
 # lab's 600 x 500 region) and of the portrait full sensor (1080 x 1440) is no smaller than with the
-# old 420 px column at 1280 x 900. Fits a 2560 x 1440 screen (150 % of 4K) with room to spare.
-DEFAULT_SIZE = (1500, 940)
+# old 420 px column at 1280 x 900. The height shows the whole Setup step (its folded Region of
+# interest and Display included) without scrolling while no move warning shows. Fits a 2560 x 1440
+# screen (150 % of 4K) with room to spare.
+DEFAULT_SIZE = (1500, 1000)
 NO_FRAMES_S = 3.0         # no fps report for this long: the camera shows "No frames" [s]
 TRAIL_KEEP = 10_000       # positions kept for the trail
 

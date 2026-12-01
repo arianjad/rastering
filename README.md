@@ -17,10 +17,11 @@ the BLACS ports (55535, 55536) free, so a simulated copy can run next to the lab
 
 ## The window
 
-The window is 1500 x 940 at start (`window.DEFAULT_SIZE`): a 600 px column of controls on the
+The window is 1500 x 1000 at start (`window.DEFAULT_SIZE`): a 600 px column of controls on the
 left, the camera image on the right (it takes any room the window gains). At that size the lab's
 600 x 500 region and the full sensor (1080 x 1440 shown) both show at least as large as in the
-older 420 px layout at 1280 x 900. The keyboard focus starts on the Setup step.
+older 420 px layout at 1280 x 900, and no step scrolls while no move warning shows. The keyboard
+focus starts on the Setup step.
 
 - **Control bar** (top, one line): who moves the stage (OFF, RUNNING, ARMED FOR BLACS, HELD AT GUI),
   the stage position [mm], the point, the calibration, a "Pattern edited. Re-arm" notice when the
