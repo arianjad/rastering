@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 import traceback
 from concurrent.futures import Future
 from dataclasses import dataclass, field, replace
@@ -90,8 +91,9 @@ class SystemController(QObject):
         self._pointer_path = pointer_path
         self._lock = threading.RLock()
         self._session = RasterSession()
-        self._run_timer: Optional[threading.Timer] = None   # a continuous run's delay before its next point
-        self._leg = 0    # counts arms, pauses and continues: a run's point from before one takes no next step
+        self._run_timer: Optional[threading.Timer] = None   # a continuous run's wait for its next point
+        self._leg = 0    # counts arms, pauses, continues and Step clicks in a run: a run's point from
+                         # before one takes no next step
         self._cal_file: Optional[CalibrationFile] = None
         self._clicks: Optional[_Clicks] = None
         self._user_home: Tuple[Optional[float], Optional[float]] = (None, None)   # [mm]; None: not set
@@ -233,8 +235,8 @@ class SystemController(QObject):
             snap = self._session.snapshot()
         self.raster_changed.emit(snap)
         if taken and plan.delay_s != old.delay_s:
-            self.message.emit("info", f"The armed raster now waits {plan.delay_s:g} s per point in a "
-                                      "continuous run (from its next point).")
+            self.message.emit("info", f"The armed raster now moves by itself every {plan.delay_s:g} s "
+                                      "(from its next point).")
 
     def arm(self, *, for_blacs: bool = False) -> Result:
         """Arm the pending plan: a continuous run starts at once; otherwise it is stepped at the
@@ -251,14 +253,35 @@ class SystemController(QObject):
         return Result(True, words)
 
     def step(self) -> Result:
-        """The GUI's step to the next point (raster stepped at the GUI)."""
+        """The GUI's step to the next point. Held at the GUI: one point. In a continuous run: the
+        next point at once, and the run's next timed move one period after this move starts (the
+        wait under way is dropped; a move under way takes no timed step after it)."""
         try:
             with self._lock:
-                i, pt, wrapped, _, snap = self._send_next_locked(GUI)
+                s = self._session
+                if s.state == RUNNING:
+                    i, pt, wrapped = s.next_point(GUI)
+                    self._cancel_run_timer_locked()
+                    self._leg += 1
+                    self._queue_run_move_locked(i, pt, quiet=False)
+                    snap = s.snapshot()
+                else:
+                    i, pt, wrapped, _, snap = self._send_next_locked(GUI)
         except Refused as r:
             return self._refused(r)
         self._stepped(snap, wrapped, "")
         return Result(True, px=pt)
+
+    def run_by_itself(self, on: bool) -> Result:
+        """The How to run toggle, on a raster the GUI holds or runs. on: a held raster runs by
+        itself from its point (Continue); off: a run is held after the move under way (Pause).
+        Otherwise (nothing armed, BLACS has it, already so) nothing changes here."""
+        state = self.raster_snapshot().state
+        if on and state == LOCAL:
+            return self.continue_raster()
+        if not on and state == RUNNING:
+            return self.pause_raster()
+        return Result(True)
 
     def go_to_point(self, index: int) -> Result:
         """Move to point `index` of the armed path; the next step continues after it. Takes the
@@ -304,8 +327,8 @@ class SystemController(QObject):
         return Result(True)
 
     def continue_raster(self) -> Result:
-        """Run a raster held at the GUI by itself again, from the point it is at (moved to and waited
-        at again), with the armed plan's delay."""
+        """Run a raster held at the GUI by itself again, from the point it is at (moved to again),
+        with the armed plan's period."""
         try:
             with self._lock:
                 i, pt = self._session.resume()
@@ -334,14 +357,23 @@ class SystemController(QObject):
                           + f"BLACS steps the raster: its next step goes to point {nxt} of {len(snap.path)}.")
         return Result(True)
 
-    def take_back(self) -> Result:
-        """The GUI steps the raster BLACS had, from where it is."""
+    def take_back(self, *, by_itself: bool = False) -> Result:
+        """The GUI steps the raster BLACS had, from where it is. by_itself (How to run set to "by
+        itself"): it runs by itself from there (moved to again), as Continue does."""
         with self._lock:
-            was_armed = self._session.take_back(GUI)
-            snap = self._session.snapshot()
+            s = self._session
+            was_armed = s.take_back(GUI)
+            i = None
+            if was_armed and by_itself:
+                i, pt = s.resume()
+                self._cancel_run_timer_locked()
+                self._leg += 1
+                self._queue_run_move_locked(i, pt)
+            snap = s.snapshot()
         if was_armed:
             self.raster_changed.emit(snap)
-            self.message.emit("info", "Raster taken back from BLACS: step it at the GUI.")
+            self.message.emit("info", "Raster taken back from BLACS: " + (
+                "step it at the GUI." if i is None else f"it runs on by itself from point {i} of {len(snap.path)}."))
         return Result(True)
 
     def stop_raster(self, *, gui_only: bool = False) -> str:
@@ -576,26 +608,30 @@ class SystemController(QObject):
         self._queue_run_move_locked(i, pt)
         return wrapped
 
-    def _queue_run_move_locked(self, i: int, pt: XY) -> None:
+    def _queue_run_move_locked(self, i: int, pt: XY, *, quiet: bool = True) -> None:
         """Queue the move to point i of the continuous run; the run goes on from its follow-up."""
         s = self._session
         run, leg = s.run, self._leg
+        started: List[float] = []      # when the motor thread starts the move [s, monotonic]
         self._stage.submit(Command(f"Raster point {i} of {len(s.path)}", "move", px=pt, raster_run=run,
-                                   quiet=True, then=lambda res: self._after_run_point(res, leg)))
+                                   quiet=quiet, first=lambda: started.append(time.monotonic()),
+                                   then=lambda res: self._after_run_point(res, leg, started)))
 
-    def _after_run_point(self, res: Result, leg: int) -> None:
+    def _after_run_point(self, res: Result, leg: int, started: Sequence[float] = ()) -> None:
         """Motor thread, after a continuous run's point: halt on a failure; else queue the next
-        point now or, after the plan's delay, from a timer (the motor thread never waits)."""
+        point once the plan's period, counted from this move's start, is over: now (the move took
+        the period or longer: no catch-up) or from a timer (the motor thread never waits)."""
         with self._lock:
             s = self._session
             if s.state != RUNNING or self._leg != leg:
                 return
             halted = not res.ok
+            wait = s.plan.delay_s - (time.monotonic() - started[0]) if started else s.plan.delay_s
             if halted:
                 s.stop()
                 snap = s.snapshot()
-            elif s.plan.delay_s > 0:
-                self._run_timer = threading.Timer(s.plan.delay_s, self._continue_run, args=(leg,))
+            elif wait > 0:
+                self._run_timer = threading.Timer(wait, self._continue_run, args=(leg,))
                 self._run_timer.daemon = True
                 self._run_timer.start()
                 return

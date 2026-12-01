@@ -26,7 +26,15 @@ the BLACS ports (55535, 55536) free, so a simulated copy can run next to the lab
   display and file start folded: click a heading to open it).
 - **Pattern**: square (rows along x or columns along y), inward spiral, or a hull of corners you
   click on the image, visited column by column (down one, up the next); steps and bounds in image px. The points show on the image as you edit.
-- **Run**: Start (continuous) or Arm here (step with Step), Arm for BLACS (the stage moves one point
+- **Run**: How to run picks how the raster moves at the GUI: "Move on Step click" (one point per Step
+  click; the period box is greyed out) or "By itself, every T s" (T from the start of one point's
+  move to the start of the next; a move longer than T starts the next point as soon as it ends; a
+  Step click still moves to the next point at once, and the next timed move comes T after it).
+  Picked while the GUI holds or runs the raster, it acts at once: the click choice holds the raster
+  after the move under way, the timer choice runs it on from its point. Pause and Continue set it
+  too. While BLACS has the raster it moves nothing; Take back then follows it. With nothing armed
+  it sets what Start / Arm here does.
+  Start (by itself) or Arm here (on Step click), Arm for BLACS (the stage moves one point
   each time a BLACS shot asks for it, nothing moves until then), Hand to BLACS / Take
   back, Stop (Esc stops the GUI's own run, not BLACS's), Re-arm with edited pattern, go to a point, position history.
 - **Move stage** (always visible): the inner arrows move the spot on the image by the fine step,

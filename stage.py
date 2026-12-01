@@ -100,6 +100,7 @@ class Command:
     from_blacs: bool = False
     quiet: bool = False                # no start / done log lines (raster points, reads)
     then: Optional[Callable[[Result], None]] = None   # runs on the motor thread afterwards
+    first: Optional[Callable[[], None]] = None        # runs on the motor thread just before the job
     future: Future = field(default_factory=Future)
 
 
@@ -275,6 +276,8 @@ class Stage:
         if self._closing:
             result = Result(False, f"{cmd.label}: not run, the GUI is closing", "motor_move_failed")
         else:
+            if cmd.first is not None:
+                cmd.first()
             result = self._execute(cmd)
         cmd.future.set_result(result)
         if cmd.then is not None:

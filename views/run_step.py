@@ -12,9 +12,9 @@ from .widgets import IntBox, NumberBox, Section, label, set_prop
 # What the raster does now, in one sentence per state (raster_session.py's state words).
 STATE_SENTENCES = {
     "off": "Nothing moves the stage on its own.",
-    "local": "Armed and held here: Step moves to the next point; Continue runs on by itself.",
+    "local": "Armed and held here: each Step click moves to the next point; Continue runs on by itself.",
     "armed": "BLACS steps the stage: one point each time a shot asks for it. Nothing moves until then.",
-    "running": "Running: the stage goes through the points by itself.",
+    "running": "Running by itself; a Step click moves on at once.",
 }
 
 
@@ -27,6 +27,7 @@ def _button(text: str, tip: str) -> QtWidgets.QPushButton:
 
 class RunStep(QtWidgets.QWidget):
     options_changed = QtCore.pyqtSignal()
+    mode_picked = QtCore.pyqtSignal(bool)    # the operator picked a How to run choice: True = by itself
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -43,15 +44,17 @@ class RunStep(QtWidgets.QWidget):
         self.start_btn = _button("Start", "")
         self.arm_blacs_btn = _button("Arm for BLACS", "Arm the pattern; BLACS steps it, one point each "
                                                       "time a shot asks for it. Nothing moves until then.")
-        self.step_btn = _button("Step", "Move to the next point of the armed path.")
+        self.step_btn = _button("Step", "Move to the next point of the armed path. In a run by itself: "
+                                        "at once, and the next timed move comes one period after it.")
         self.stop_btn = _button("Stop", "End the raster, BLACS's too; queued points are dropped. A move "
                                          "already under way finishes. Esc stops the GUI's own run only.")
         self.hand_btn = _button("Hand to BLACS", "BLACS steps the armed path from the point it is at.")
         self.take_back_btn = _button("Take back", "Step the armed path here, from the point it is at.")
-        self.pause_btn = _button("Pause", "Hold the continuous run here, at the point it is at. "
-                                          "A move already under way finishes.")
+        self.pause_btn = _button("Pause", "Hold the continuous run here, at the point it is at: How to "
+                                          "run goes to Move on Step click. A move already under way finishes.")
         self.continue_btn = _button("Continue", "Run on by itself from the point the stage is at (or the one "
-                                                "Go to selected point went to), with the delay per point.")
+                                                "Go to selected point went to), every period: How to run goes "
+                                                "to Move by itself.")
         self.rearm_btn = _button("Re-arm with edited pattern",
                                  "Replace the armed path with the pattern on the image, from its first "
                                  "point. It stays as it is: held here, running, or with BLACS.")
@@ -69,18 +72,29 @@ class RunStep(QtWidgets.QWidget):
         # --- how to run ---
         h = Section("How to run")
         g = h.body
-        self.continuous = QtWidgets.QCheckBox("Continuous")
-        self.continuous.setToolTip("On: Start runs through the points by itself. Off: Arm, then Step "
-                                   "at the GUI.")
+        self.by_click = QtWidgets.QRadioButton("Move on Step click")
+        self.by_click.setToolTip("The raster moves one point per Step click and waits in between. "
+                                 "Picked while the raster runs by itself: it stops after the move under "
+                                 "way and waits for clicks.")
+        self.continuous = QtWidgets.QRadioButton("By itself, every")
+        self.continuous.setToolTip("The raster moves to the next point every period by itself; a Step "
+                                   "click still moves it at once. Picked while the raster is held here: "
+                                   "it runs on from the point it is at. While BLACS has the raster this "
+                                   "moves nothing; it applies after Take back.")
+        self.mode = QtWidgets.QButtonGroup(self)
+        self.mode.addButton(self.by_click)
+        self.mode.addButton(self.continuous)
+        self.by_click.setChecked(True)
         self.delay = NumberBox(decimals=3, minimum=0.0, maximum=60.0, unit="s", step=0.05)
-        self.delay.setToolTip("Continuous run: wait this long at each point [s].")
-        self.delay_label = label("Delay per point")
+        self.delay.setToolTip("Period [s]: from the start of one point's move to the start of the next. "
+                              "A move that takes longer starts the next point as soon as it ends. "
+                              "0: the next point as soon as a move ends.")
         self.pingpong = QtWidgets.QCheckBox("Ping-pong: forwards, then back")
         self.pingpong.setToolTip("Run the pattern forwards, then backwards, so the stage retraces its "
                                  "path instead of jumping back to the start (the stages have backlash). "
                                  "An N-point pattern becomes a 2N-step path.")
-        g.addWidget(self.continuous, 0, 0)
-        g.addWidget(self.delay_label, 0, 1, QtCore.Qt.AlignRight)
+        g.addWidget(self.by_click, 0, 0)
+        g.addWidget(self.continuous, 0, 1, QtCore.Qt.AlignRight)
         g.addWidget(self.delay, 0, 2)
         g.addWidget(self.pingpong, 1, 0, 1, 3)
         g.setColumnStretch(2, 1)
@@ -123,15 +137,28 @@ class RunStep(QtWidgets.QWidget):
 
         self.pingpong.setChecked(True)
         self.trail.setValue(20)
-        self.continuous.toggled.connect(self._show_mode)
+        self.continuous.toggled.connect(self._show_mode)     # toggles on every change of choice
         for sig in (self.continuous.toggled, self.pingpong.toggled, self.delay.valueChanged):
             sig.connect(lambda *_: self.options_changed.emit())
+        self.mode.buttonClicked.connect(lambda b: self.mode_picked.emit(b is self.continuous))
+        self._show_mode()
+
+    def is_continuous(self) -> bool:
+        """How to run is "by itself, every period"."""
+        return self.continuous.isChecked()
+
+    def set_continuous(self, on: bool) -> None:
+        """Show a How to run choice without telling anyone (the raster already does it)."""
+        for b in (self.by_click, self.continuous):
+            b.blockSignals(True)
+        (self.continuous if on else self.by_click).setChecked(True)
+        for b in (self.by_click, self.continuous):
+            b.blockSignals(False)
         self._show_mode()
 
     def _show_mode(self, *_):
         on = self.continuous.isChecked()
         self.delay.setEnabled(on)
-        self.delay_label.setEnabled(on)
         tip = ("Start a continuous run: the stage goes through the points by itself." if on else
                "Arm the pattern to step it here with Step. Nothing moves until you step.")
         self.start_btn.setText("Start" if on else "Arm here")
@@ -181,11 +208,12 @@ class RunStep(QtWidgets.QWidget):
         return self.trail.committed()
 
     def apply_settings(self, d: Dict[str, Any]) -> None:
-        for key, box in (("continuous", self.continuous), ("pingpong", self.pingpong)):
-            if d.get(key) is not None:
-                box.blockSignals(True)
-                box.setChecked(bool(d[key]))
-                box.blockSignals(False)
+        if d.get("continuous") is not None:      # True: by itself, every delay_s (the period)
+            self.set_continuous(bool(d["continuous"]))
+        if d.get("pingpong") is not None:
+            self.pingpong.blockSignals(True)
+            self.pingpong.setChecked(bool(d["pingpong"]))
+            self.pingpong.blockSignals(False)
         if d.get("delay_s") is not None:
             self.delay.set_quietly(float(d["delay_s"]))
         if d.get("trail") is not None:

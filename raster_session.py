@@ -2,9 +2,9 @@
 
 Pure: no Qt, no threads (the controller holds the lock around every call). The state words:
     OFF      no raster armed
-    LOCAL    armed in step mode, stepped at the GUI
+    LOCAL    armed in step mode, stepped at the GUI: one point per Step click
     ARMED    armed in step mode, stepped by BLACS: one point each time a shot asks (move_to_next)
-    RUNNING  a continuous run at the GUI
+    RUNNING  a continuous run at the GUI: one point every period by itself; a Step click moves too
 (blacs_link.py maps them onto RaX's raster_mode / raster_owner words.) The path always loops: the
 step after the last point is point 0 again (`wrapped`). A request the state does not allow raises
 Refused(code, words).
@@ -28,9 +28,9 @@ class Refused(Exception):
         self.code = code
         self.words = words
 
-# Who asks for a next point, and the state in which they may.
+# Who asks for a next point, and the states in which they may.
 GUI, BLACS, RUN = "gui", "blacs", "run"
-_STEPS_IN = {GUI: LOCAL, BLACS: ARMED, RUN: RUNNING}
+_STEPS_IN = {GUI: (LOCAL, RUNNING), BLACS: (ARMED,), RUN: (RUNNING,)}
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,8 @@ class RasterPlan:
     spec: RasterSpec
     pingpong: bool = True      # forwards then backwards: the armed path is 2N points long
     continuous: bool = False   # a GUI arm starts a continuous run; else it is stepped
-    delay_s: float = 0.0       # continuous run: wait after each point [s]
+    delay_s: float = 0.0       # continuous run: period, from the start of one point's move to the
+                               # start of the next [s]; 0: the next point as soon as a move ends
 
 
 @dataclass(frozen=True)
@@ -95,7 +96,7 @@ class RasterSession:
     def next_point(self, by: str) -> Tuple[int, XY, bool]:
         """Advance the cursor for `by` (GUI, BLACS or RUN): (index, point, wrapped), wrapped = this
         step went from the last point back to point 0."""
-        if self.state != _STEPS_IN[by]:
+        if self.state not in _STEPS_IN[by]:
             raise Refused(*_step_refusal(by, self.state))
         stays = by == BLACS and self.parked
         wrapped = not stays and self.cursor == len(self.path) - 1
@@ -125,7 +126,7 @@ class RasterSession:
 
     def resume(self) -> Tuple[int, XY]:
         """The GUI's Continue: a raster held here runs by itself again from the cursor's point (it
-        is moved to and waited at again: its wait may have been cut short); none yet: point 0."""
+        is moved to again, and its period starts again there); none yet: point 0."""
         if self.state != LOCAL:
             raise Refused("not_held", f"Continue runs a raster held at the GUI (raster state: {self.state})")
         self.state, self.parked = RUNNING, False
@@ -158,7 +159,7 @@ class RasterSession:
 
     def set_pending(self, plan: Optional[RasterPlan]) -> bool:
         """The Run tab's plan. When it differs from the armed one only in how the raster runs
-        (delay, continuous: the path is the same), the armed raster takes it at once; returns True
+        (period, continuous: the path is the same), the armed raster takes it at once; returns True
         then. A new pattern or ping-pong (a new path) waits for a re-arm."""
         self.pending = plan
         armed = self.plan
@@ -194,5 +195,4 @@ def _step_refusal(by: str, state: str) -> Tuple[str, str]:
     return {
         OFF: ("not_armed", "no raster armed: press Arm here first"),
         ARMED: ("blacs_steps", "BLACS steps this raster: press Take back first"),
-        RUNNING: ("raster_running", "a continuous run steps this raster: press Stop first"),
     }[state]

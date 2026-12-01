@@ -78,7 +78,7 @@ def gates(state: str, *, calibrated: bool, calibrating: bool, pattern_ok: bool,
         "user_home_here": need(),       # copies the position shown into the boxes; Set is separate
         "start": runnable,
         "arm_blacs": runnable,
-        "step": need((state == "local", STEP_WHY.get(state, ""))),
+        "step": need((state in ("local", "running"), STEP_WHY.get(state, ""))),
         "stop": need((not off, "No raster to stop.")),
         "hand": need((state in ("local", "running"), "BLACS has it already." if state == "armed"
                       else "Arm the pattern first.")),
@@ -319,12 +319,13 @@ class RasterWindow(QtWidgets.QMainWindow):
 
         r = self.run
         r.options_changed.connect(self._pattern_changed)
+        r.mode_picked.connect(c.run_by_itself)             # live on a raster the GUI holds or runs
         r.start_btn.clicked.connect(lambda: c.arm())
         r.arm_blacs_btn.clicked.connect(lambda: c.arm(for_blacs=True))
         r.step_btn.clicked.connect(c.step)
         r.stop_btn.clicked.connect(c.stop_raster)
         r.hand_btn.clicked.connect(c.hand_to_blacs)
-        r.take_back_btn.clicked.connect(c.take_back)
+        r.take_back_btn.clicked.connect(lambda: c.take_back(by_itself=r.is_continuous()))
         r.pause_btn.clicked.connect(c.pause_raster)
         r.continue_btn.clicked.connect(c.continue_raster)
         r.rearm_btn.clicked.connect(lambda: c.arm())
@@ -466,6 +467,12 @@ class RasterWindow(QtWidgets.QMainWindow):
         self.view.set_selected_point(snap.path[sel] if 0 <= sel < len(snap.path) else None)
         self._draw_pattern()
         self._refresh()
+        # How to run shows what a raster the GUI holds or runs does (Pause, Continue, Go to, BLACS's
+        # disarm move it); the pending plan follows.
+        by_itself = {"local": False, "running": True}.get(snap.state)
+        if by_itself is not None and self.run.is_continuous() != by_itself:
+            self.run.set_continuous(by_itself)
+            self._pattern_changed()
 
     def _on_calibration(self, *_) -> None:
         # Another calibration (loaded, fitted, cleared): a backlash answer still to come is not

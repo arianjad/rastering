@@ -157,7 +157,7 @@ def main() -> int:
 
     # armed for BLACS, then the pattern edited; a refused request in the log
     win.run.stop_btn.click()
-    win.run.continuous.setChecked(False)
+    win.run.by_click.setChecked(True)
     win.run.arm_blacs_btn.click()
     pump(0.2)
     win._on_click(560.0, 600.0, int(QtCore.Qt.ControlModifier))

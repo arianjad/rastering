@@ -231,6 +231,14 @@ QComboBox QAbstractItemView {{
 
 QCheckBox {{ spacing: 8px; }}
 QCheckBox:disabled {{ color: {t['dim']}; }}
+QRadioButton {{ spacing: 8px; }}
+QRadioButton:disabled {{ color: {t['dim']}; }}
+QRadioButton::indicator {{ width: 14px; height: 14px; border: 1px solid {t['edge']}; border-radius: 8px; background: {t['well']}; }}
+QRadioButton::indicator:checked {{
+    background: qradialgradient(cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
+                                stop: 0 {t['ink']}, stop: 0.55 {t['ink']}, stop: 0.6 {t['well']}, stop: 1 {t['well']});
+}}
+QRadioButton::indicator:focus {{ border: 1px solid {t['ink']}; }}
 *[role="rule"] {{ background: {t['rule']}; border: none; }}
 
 QSlider {{ min-height: 22px; }}

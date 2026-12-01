@@ -37,7 +37,7 @@ def test_the_cursor_walks_the_ping_pong_path_and_says_when_it_wraps():
 
 
 @pytest.mark.parametrize("state, by, code", [
-    ("off", GUI, "not_armed"), ("armed", GUI, "blacs_steps"), ("running", GUI, "raster_running"),
+    ("off", GUI, "not_armed"), ("armed", GUI, "blacs_steps"),
     ("off", BLACS, "not_armed"), ("local", BLACS, "not_armed"), ("running", BLACS, "not_armed"),
     ("local", RUN, "not_running"),
 ])
@@ -231,3 +231,127 @@ def test_a_continuous_runs_delay_does_not_hold_up_the_stage_queue(gui):
     wait_until(lambda: gui.moves("X") == [1.0, 5.0, 1.1])
     assert time.monotonic() - t0 > 0.25
     gui.ctl.stop_raster()
+
+
+def _timed(gui, move_s=0.0):
+    """Record when each move of X starts [s, monotonic] (a point's move starts with X); each move
+    of X takes move_s."""
+    starts, move_to = [], gui.x.move_to
+
+    def timed(pos, on_progress=None):
+        starts.append(time.monotonic())
+        time.sleep(move_s)
+        return move_to(pos, on_progress)
+    gui.x.move_to = timed
+    return starts
+
+
+def test_a_runs_period_counts_from_the_start_of_one_move_to_the_start_of_the_next(gui):
+    """Harm stopped: the period set in How to run was a wait after each move, so the real time
+    per point was the period plus the move time, and the shot rate drifted with the step size.
+    Moves shorter than the period start one period apart."""
+    starts = _timed(gui, move_s=0.1)
+    gui.plan(continuous=True, delay_s=0.25)
+    assert gui.ctl.arm().ok
+    wait_until(lambda: len(starts) >= 4, 3.0)
+    gui.ctl.stop_raster()
+    gaps = [b - a for a, b in zip(starts, starts[1:4])]
+    assert all(0.22 < g < 0.31 for g in gaps), gaps          # a wait after each move: 0.35 s
+
+
+def test_a_move_longer_than_the_period_starts_the_next_point_as_soon_as_it_ends(gui):
+    """Harm stopped: a move longer than the period either still waited a full period after it
+    (slower than set), or the points it overran came in a burst afterwards (spots hit closer in
+    time than the period). The next move starts right after a long one, once."""
+    starts = _timed(gui, move_s=0.15)
+    gui.plan(continuous=True, delay_s=0.05)
+    assert gui.ctl.arm().ok
+    wait_until(lambda: len(starts) >= 4, 3.0)
+    gui.ctl.stop_raster()
+    gaps = [b - a for a, b in zip(starts, starts[1:4])]
+    assert all(0.14 < g < 0.19 for g in gaps), gaps
+
+
+def test_step_in_a_run_moves_at_once_and_the_period_starts_again_from_it(gui):
+    """Harm stopped: Step was refused while the raster ran by itself, or it moved the stage and the
+    timer that was about to fire moved it once more (two points in quick succession, one spot
+    skipped). A Step click moves to the next point at once; the next timed move comes one period
+    after that move started, and no extra point moves."""
+    starts = _timed(gui)
+    gui.plan(continuous=True, delay_s=0.3)
+    assert gui.ctl.arm().ok
+    wait_until(lambda: gui.moves("X") == [1.0])
+    time.sleep(0.2)                                         # the timer would fire 0.1 s from now
+    assert gui.ctl.step().ok
+    wait_until(lambda: gui.moves("X") == [1.0, 1.1], 0.1)
+    time.sleep(0.15)                                        # past the old timer: nothing more moved
+    assert gui.moves("X") == [1.0, 1.1]
+    wait_until(lambda: len(gui.moves("X")) >= 3, 1.0)
+    gui.ctl.stop_raster()
+    assert gui.moves("X")[:3] == [1.0, 1.1, 1.2]
+    assert 0.27 < starts[2] - starts[1] < 0.36
+    assert gui.ctl.raster_snapshot().state == "off"
+
+
+def test_step_during_a_runs_move_takes_the_runs_next_step_from_that_move(gui):
+    """Harm stopped: a Step click while a run's move was under way moved one point, and the run's
+    own follow-up to the move under way moved another right after it (a point skipped). After the
+    Step's point the run waits its period: points 0, 1, 2 in order, 2 one period after 1."""
+    starts = _timed(gui)
+    gui.x.gate = threading.Event()
+    gui.plan(continuous=True, delay_s=0.3)
+    assert gui.ctl.arm().ok
+    assert gui.x.moving.wait(1)                             # point 0 under way
+    assert gui.ctl.step().ok
+    gui.x.gate.set()
+    wait_until(lambda: len(gui.moves("X")) >= 3, 2.0)
+    gui.ctl.stop_raster()
+    assert gui.moves("X")[:3] == [1.0, 1.1, 1.2]
+    assert starts[2] - starts[1] > 0.27
+
+
+def test_the_run_toggle_holds_a_run_and_runs_a_held_raster(gui):
+    """Harm stopped: picking "Move on Step click" during a run left the stage moving by itself
+    (under the laser), or picking "by itself" for a held raster did nothing until Continue. The
+    toggle holds a run after the move under way and runs a held raster on from its point; with
+    BLACS holding the raster, or nothing armed, it moves nothing."""
+    gui.plan(continuous=True, delay_s=0.02)
+    assert gui.ctl.arm().ok
+    wait_until(lambda: len(gui.moves("X")) >= 2)
+    assert gui.ctl.run_by_itself(False).ok
+    gui.idle()
+    n = len(gui.moves("X"))
+    time.sleep(0.06)
+    assert (gui.ctl.raster_snapshot().state, len(gui.moves("X"))) == ("local", n)
+    assert gui.ctl.run_by_itself(True).ok
+    wait_until(lambda: len(gui.moves("X")) >= n + 2)
+    assert gui.ctl.raster_snapshot().state == "running"
+
+    assert gui.ctl.hand_to_blacs().ok
+    gui.idle()
+    n = len(gui.moves("X"))
+    for on in (True, False):
+        assert gui.ctl.run_by_itself(on).ok
+    time.sleep(0.06)
+    assert (gui.ctl.raster_snapshot().state, len(gui.moves("X"))) == ("armed", n)
+    gui.ctl.stop_raster()
+    assert gui.ctl.run_by_itself(True).ok
+    assert gui.ctl.raster_snapshot().state == "off"
+
+
+def test_take_back_with_by_itself_picked_runs_on_from_blacss_point(gui):
+    """Harm stopped: with How to run on "by itself", Take back left the raster held while the
+    toggle said it runs (the screen and the stage disagree). Take back then runs it on by itself
+    from the point BLACS left it at; with "Move on Step click" it stays held."""
+    gui.plan(delay_s=0.02)
+    assert gui.ctl.arm(for_blacs=True).ok
+    assert gui.ctl.blacs_next_point()[4].result(2).ok           # BLACS at point 0
+    assert gui.ctl.take_back(by_itself=True).ok
+    wait_until(lambda: len(gui.moves("X")) >= 3)
+    gui.ctl.stop_raster()
+    assert gui.moves("X")[:3] == [1.0, 1.0, 1.1]                 # BLACS's 0; the run from 0; then 1
+    assert ("info", "Raster taken back from BLACS: it runs on by itself from point 0 of 3.") in gui.messages
+
+    assert gui.ctl.arm(for_blacs=True).ok
+    assert gui.ctl.take_back().ok
+    assert gui.ctl.raster_snapshot().state == "local"

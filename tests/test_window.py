@@ -141,7 +141,7 @@ def test_buttons_offer_only_what_the_raster_state_allows(make):
     win.run.delay.setValue(0.02)
     win.run.start_btn.click()                                   # a continuous run
     pump_until(lambda: win.bar.status()["state"] == "running")
-    assert run_buttons(win) == {"stop", "hand"}
+    assert run_buttons(win) == {"step", "stop", "hand"}
     assert hand_moves(win) == every_move
 
     win.run.stop_btn.click()
@@ -703,3 +703,87 @@ def test_no_run_button_stands_out_while_blacs_steps_the_raster(make):
     assert rig.blacs.program("arm_raster", 0)["armed"] == 3
     pump_until(lambda: win.bar.status()["state"] == "armed")
     assert [b.text() for b in win.run.buttons if b.property("kind") == "primary"] == []
+
+
+def test_the_period_box_is_greyed_out_when_the_raster_moves_on_step_clicks(make):
+    """Harm stopped: the period box looked live with "Move on Step click" picked, so the operator
+    set a period and expected the stage to move by itself. The box is greyed in the click choice
+    and live in the timer choice, and Start reads "Arm here" / "Start" to match."""
+    rig, win = make()
+    r = win.run
+    assert r.by_click.isChecked() and not r.delay.isEnabled() and r.start_btn.text() == "Arm here"
+    r.continuous.click()
+    assert r.delay.isEnabled() and r.start_btn.text() == "Start"
+    assert rig.ctl.raster_snapshot().pending_plan.continuous
+    r.by_click.click()
+    assert not r.delay.isEnabled() and not rig.ctl.raster_snapshot().pending_plan.continuous
+
+
+def test_the_toggle_runs_a_held_raster_and_holds_a_running_one(make):
+    """Harm stopped: the toggle only set what Start does next, so a held raster stayed held when
+    the operator picked "by itself", and a running raster kept moving the stage (under the laser)
+    when the operator picked "Move on Step click". Both act at once on a raster the GUI holds."""
+    rig, win = make(run={"delay_s": 0.02})
+    win.run.start_btn.click()                                   # Arm here: held
+    pump_until(lambda: win.bar.status()["state"] == "local")
+    win.run.continuous.click()
+    pump_until(lambda: win.bar.status()["state"] == "running")
+    pump_until(lambda: len(rig.moves("X")) >= 2)
+    win.run.by_click.click()
+    pump_until(lambda: win.bar.status()["state"] == "local")
+    rig.idle()
+    n = len(rig.moves("X"))
+    pump(0.08)
+    assert len(rig.moves("X")) == n
+    win.run.step_btn.click()                                    # a click still moves one point
+    rig.idle()
+    assert len(rig.moves("X")) == n + 1
+
+
+def test_pause_and_continue_move_the_toggle_with_them(make):
+    """Harm stopped: after Pause the toggle still said "by itself" (and the saved defaults and the
+    next Start followed it), so the screen and the stage disagreed. Pause moves the toggle to
+    "Move on Step click", Continue back to "by itself"; the pending plan follows."""
+    rig, win = make(run={"continuous": True, "delay_s": 0.02})
+    win.run.start_btn.click()
+    pump_until(lambda: win.bar.status()["state"] == "running")
+    win.run.pause_btn.click()
+    pump_until(lambda: win.bar.status()["state"] == "local")
+    assert win.run.by_click.isChecked() and not win.run.delay.isEnabled()
+    assert not rig.ctl.raster_snapshot().pending_plan.continuous
+    win.run.continue_btn.click()
+    pump_until(lambda: win.bar.status()["state"] == "running")
+    assert win.run.continuous.isChecked() and win.run.delay.isEnabled()
+    assert rig.ctl.raster_snapshot().pending_plan.continuous
+    win.run.stop_btn.click()
+
+
+def test_the_toggle_moves_nothing_while_blacs_has_the_raster(make):
+    """Harm stopped: the toggle started the GUI's own run on a raster BLACS steps (two drivers;
+    BLACS's shot records no longer match the spots). Armed for BLACS the toggle moves nothing;
+    Take back then does what it says: "by itself" runs on."""
+    rig, win = make(run={"delay_s": 0.02})
+    win.run.arm_blacs_btn.click()
+    pump_until(lambda: win.bar.status()["state"] == "armed")
+    win.run.continuous.click()
+    pump(0.08)
+    assert (win.bar.status()["state"], rig.moves()) == ("armed", [])
+    win.run.take_back_btn.click()
+    pump_until(lambda: win.bar.status()["state"] == "running")
+    win.run.stop_btn.click()
+
+
+def test_an_old_defaults_file_loads_into_the_toggle_and_saves_the_same_keys(make, tmp_path):
+    """Harm stopped: the lab's settings_defaults.json (continuous, delay_s) no longer loaded after
+    the Continuous checkbox became the toggle, so the GUI opened on the wrong choice or period.
+    continuous true picks "by itself" with delay_s as the period, false picks the click choice;
+    Save writes the same two keys."""
+    rig, win = make(run={"continuous": True, "delay_s": 0.5})
+    assert win.run.continuous.isChecked() and not win.run.by_click.isChecked()
+    assert win.run.delay.value() == 0.5 and win.run.delay.isEnabled()
+    plan = rig.ctl.raster_snapshot().pending_plan
+    assert (plan.continuous, plan.delay_s) == (True, 0.5)
+    run = win.settings()["run"]
+    assert (run["continuous"], run["delay_s"]) == (True, 0.5)
+    win.run.apply_settings({"continuous": False})
+    assert win.run.by_click.isChecked() and win.settings()["run"]["continuous"] is False
