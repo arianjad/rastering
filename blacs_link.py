@@ -32,7 +32,7 @@ Live state (PUB socket, NetworkConfig.pub_bind, port 55536), one text frame "<to
                    none|local|remote; calibration_status calibrated|uncalibrated;
                    raster_progress <point_index + 1>/<path_len>
 
-Additions to upstream, all additive (RaX's own BLACS still works with them):
+Additions to upstream (RaX's own BLACS still works with them), and one removal:
 - move_to_next answers held: true when it did not step (held at the GUI or a continuous run), so
   BLACS's record does not count it as a step.
 - move_to_next answers wrapped: true on the step from the last point back to point 0. It never
@@ -40,6 +40,8 @@ Additions to upstream, all additive (RaX's own BLACS still works with them):
   loops).
 - The PUB socket has its own thread, so the heartbeat keeps coming while a request waits up to
   10 s for a move (upstream publishes from the request thread and goes quiet meanwhile).
+- shots_per_step is not served: the BeamBox BLACS sends none (its sequence asks for each step).
+  RaX's BLACS only logs the UNKNOWN_CONNECTION answer and steps as before.
 """
 from __future__ import annotations
 
@@ -140,8 +142,8 @@ class RaxLink(RemoteControlServerBase):
             return self._not_stepped()
         try:
             res = _wait(future, limit, f"the stage did not reach the next point within {limit:g} s; the move "
-                                       "is still queued and will run, and that point gets no shot (the next "
-                                       "shot's next point steps past it)")
+                                       "is still queued and will run, and that point gets no shot (BLACS's next "
+                                       "step goes past it)")
         except Refused as r:
             raise Refused(r.code if r.code == "command_timeout" else "raster_step_failed", r.words) from None
         return {**self._point_meta(i, n, pt), "wrapped": wrapped, **({"warning": res.warning} if res.warning else {})}

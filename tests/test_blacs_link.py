@@ -182,7 +182,7 @@ def test_blacs_arm_takes_a_continuous_run_where_it_is_and_says_so(gui):
     wait_until(lambda: gui.moves("X") == [1.0])                  # the run is at point 0, waiting
     reply = _ok(gui.blacs.program("arm_raster", 0))
     assert (reply["mode"], reply["armed"], reply["dropped"]) == ("step", 3, 0)
-    assert reply["warning"] == "BLACS took the continuous run: it no longer steps by itself; BLACS's next shot goes to point 1 of 3."
+    assert reply["warning"] == "BLACS took the continuous run: it no longer steps by itself; BLACS's next step goes to point 1 of 3."
     assert reply["warning"] in gui.warnings()
     assert gui.ctl.raster_snapshot().state == "armed"
     assert _ok(gui.blacs.program("move_to_next", 1))["point_index"] == 1
@@ -256,7 +256,7 @@ def test_a_move_that_takes_too_long_says_it_is_still_queued_and_will_run(tmp_pat
             _ok(g.blacs.program("arm_raster", 0))
             reply = g.blacs.program("move_to_next", 1, timeout_sec=0.2)
             words = ("the stage did not reach the next point within 0.2 s; the move is still queued and "
-                     "will run, and that point gets no shot (the next shot's next point steps past it)")
+                     "will run, and that point gets no shot (BLACS's next step goes past it)")
             want = 1.0                                     # PATH[0]: 100 px -> 1.0 mm
         assert _err(reply) == ("TIMEOUT", "command_timeout", words)
         g.x.gate.set()                                     # the stage is free again

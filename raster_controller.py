@@ -331,7 +331,7 @@ class SystemController(QObject):
             return self._refused(r)
         self.raster_changed.emit(snap)
         self.message.emit("info", ("Continuous run stopped; " if was_running else "")
-                          + f"BLACS steps the raster: its next shot goes to point {nxt} of {len(snap.path)}.")
+                          + f"BLACS steps the raster: its next step goes to point {nxt} of {len(snap.path)}.")
         return Result(True)
 
     def take_back(self) -> Result:
@@ -370,7 +370,7 @@ class SystemController(QObject):
             if s.state in (LOCAL, RUNNING):
                 was_running = s.hand_to_blacs()
                 self._cancel_run_timer_locked()
-                where = f"BLACS's next shot goes to point {s.next_index(BLACS)} of {len(s.path)}."
+                where = f"BLACS's next step goes to point {s.next_index(BLACS)} of {len(s.path)}."
                 if was_running:
                     words = warning = "BLACS took the continuous run: it no longer steps by itself; " + where
                 else:
