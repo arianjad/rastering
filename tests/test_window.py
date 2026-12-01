@@ -307,7 +307,7 @@ def test_a_new_delay_reaches_the_armed_raster_at_once_and_is_not_called_a_patter
     assert not win.bar.edited_notice.isVisibleTo(win)
     win.run.pingpong.setChecked(True)
     pump_until(lambda: win.bar.edited_notice.isVisibleTo(win))
-    assert win.bar.edited_notice.text().startswith("Run options changed since arming.")
+    assert win.bar.edited_notice.text().startswith("Run options changed.")
     win.run.stop_btn.click()
 
 
@@ -412,7 +412,7 @@ def test_startup_with_a_saved_calibration_shows_it_in_setup(make, tmp_path):
     pump_until(lambda: win.setup.backlash_y.value() == 0.034)
     assert win.setup.cal_state.text() == "Calibrated: cal_lab.json"
     assert win.setup.matrix.isVisibleTo(win)
-    assert win.setup.user_home_reading.text() == "x 2.500 mm,  y 3.500 mm"
+    assert win.setup.user_home_reading.text() == "stored: x 2.500, y 3.500 mm"
     assert win.setup.backlash_x.value() == 0.012
     assert win.bar.status()["calibration"] == "loaded"
     assert win.run.start_btn.isEnabled()
@@ -483,7 +483,7 @@ def test_a_backlash_answer_after_loading_another_file_does_not_rewrite_it(make, 
     assert rig.ctl.load_calibration(other).ok
     rig.x.gate.set()
     rig.idle()
-    pump_until(lambda: win.setup.backlash_reading.text().startswith("x 0.0300"))
+    pump_until(lambda: win.setup.backlash_reading.text().startswith("motors: x 0.0300"))
     pump(0.05)
     with open(other) as f:
         assert f.read() == before
@@ -504,7 +504,7 @@ def test_go_to_user_home_is_greyed_until_one_is_set(make):
     win.setup.user_home_y.setValue(5.0)
     win.setup.user_home_set_btn.click()
     pump()
-    assert win.jog.home_btn.isEnabled() and win.setup.user_home_reading.text() == "x 4.000 mm,  y 5.000 mm"
+    assert win.jog.home_btn.isEnabled() and win.setup.user_home_reading.text() == "stored: x 4.000, y 5.000 mm"
 
 
 def test_a_user_home_set_does_not_lose_a_backlash_set_still_waiting(make):

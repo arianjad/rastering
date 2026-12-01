@@ -72,7 +72,7 @@ class CameraPanel(QtWidgets.QWidget):
         self._camera_roi: Optional[tuple] = None
         lay = QtWidgets.QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(18)
+        lay.setSpacing(16)
 
         # --- image ---
         img = Section("Image")

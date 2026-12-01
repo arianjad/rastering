@@ -34,7 +34,7 @@ class PatternStep(QtWidgets.QWidget):
         self._corners: List[XY] = []
         lay = QtWidgets.QVBoxLayout(self)
         lay.setContentsMargins(0, 8, 0, 0)
-        lay.setSpacing(18)
+        lay.setSpacing(16)
 
         # --- kind and steps ---
         pat = Section("Pattern")

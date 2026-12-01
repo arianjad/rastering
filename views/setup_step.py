@@ -23,6 +23,17 @@ def _row(*buttons) -> QtWidgets.QHBoxLayout:
     return row
 
 
+def _named(name: str, reading: QtWidgets.QLabel) -> QtWidgets.QWidget:
+    """A setting's name with a small line under it (the value in use)."""
+    w = QtWidgets.QWidget()
+    v = QtWidgets.QVBoxLayout(w)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.setSpacing(0)
+    v.addWidget(label(name))
+    v.addWidget(reading)
+    return w
+
+
 def _mm(v: Optional[float], decimals: int = 3) -> str:
     return "—" if v is None else f"{v:.{decimals}f}"
 
@@ -32,7 +43,7 @@ class SetupStep(QtWidgets.QWidget):
         super().__init__(parent)
         lay = QtWidgets.QVBoxLayout(self)
         lay.setContentsMargins(0, 8, 0, 0)
-        lay.setSpacing(18)
+        lay.setSpacing(16)
 
         # --- calibration ---
         cal = Section("Calibration")
@@ -47,17 +58,17 @@ class SetupStep(QtWidgets.QWidget):
         self.calibrate_btn = QtWidgets.QPushButton("Calibrate")
         self.calibrate_btn.setToolTip("Fit image px to stage mm: jog the beam to a spot, click the laser "
                                       "spot on the image; once per spot.")
-        self.spots = IntBox(MIN_SPOTS, 20, "spots")
-        self.spots.setFixedWidth(84)
+        self.spots = IntBox(MIN_SPOTS, 20)
+        self.spots.setFixedWidth(48)
         self.spots.setToolTip("How many spots to click. 3 fit exactly; with 4 or more the log shows "
                               "the fit error in um, so a mis-click shows.")
+        self._spots_label = label("Spots to click")
+        self._spots_label.setToolTip(self.spots.toolTip())
         self.cancel_btn = QtWidgets.QPushButton("Cancel calibration")
         self.cancel_btn.setToolTip("Stop collecting spots; the calibration in use stays.")
         self.restore_camera_btn = QtWidgets.QPushButton("Use the calibration's camera settings")
         self.restore_camera_btn.setToolTip("Set the camera region, rotation and mirror back to the ones "
                                            "this calibration was made with.")
-        g.addLayout(_row(self.calibrate_btn, self.spots, self.cancel_btn), 2, 0, 1, 2)
-        g.addLayout(_row(self.restore_camera_btn), 3, 0, 1, 2)
 
         self.load_btn = QtWidgets.QPushButton("Load…")
         self.load_btn.setToolTip("Use a calibration file (with its user home and backlash).")
@@ -67,44 +78,56 @@ class SetupStep(QtWidgets.QWidget):
         self.use_last_btn.setToolTip("Load the calibration file used last.")
         self.clear_btn = QtWidgets.QPushButton("Clear")
         self.clear_btn.setToolTip("Forget the calibration in use (files stay). Patterns cannot run without one.")
-        g.addLayout(_row(self.load_btn, self.save_btn, self.use_last_btn, self.clear_btn), 4, 0, 1, 2)
+        # One row: a new fit (left), the calibration files (right, after a gap).
+        row = _row(self.calibrate_btn, self._spots_label, self.spots, self.cancel_btn)
+        row.insertSpacing(row.count() - 1, 16)
+        for b in (self.load_btn, self.save_btn, self.use_last_btn, self.clear_btn):
+            row.insertWidget(row.count() - 1, b)
+        g.addLayout(row, 2, 0, 1, 2)
+        g.addLayout(_row(self.restore_camera_btn), 3, 0, 1, 2)
 
         # The fit, read-only: stage [mm] = M [mm/px] · image [px] + b [mm].
         self.matrix = QtWidgets.QWidget()
-        self.matrix.setToolTip("stage [mm] = M · image [px] + b")
         mg = QtWidgets.QGridLayout(self.matrix)
         mg.setContentsMargins(0, 2, 0, 0)
-        mg.setHorizontalSpacing(14)
+        mg.setHorizontalSpacing(12)
         mg.setVerticalSpacing(1)
-        self._m = []
-        for r, name in enumerate(("M (mm/px)", "", "b (mm)", "Scale")):
-            mg.addWidget(label(name, role="small"), r, 0)
+        mg.addWidget(label("Fit: stage [mm] = M · image [px] + b", role="small"), 0, 0, 1, 6)
+        mg.addWidget(label("Matrix M [mm/px]", role="small"), 1, 0)
+        mg.addWidget(label("Offset b [mm]", role="small"), 1, 3)
+        self._m = []                   # cells: M row 0, M row 1, b x, b y
+        for row_i, cols in ((1, (1, 2)), (2, (1, 2)), (1, (4,)), (2, (4,))):
             cells = []
-            for c in (1, 2):
+            for c in cols:
                 v = label("", role="small")
                 v.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
                 v.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
-                mg.addWidget(v, r, c)
+                mg.addWidget(v, row_i, c)
                 cells.append(v)
             self._m.append(cells)
-        mg.setColumnStretch(3, 1)
+        mg.setColumnMinimumWidth(3, 0)
+        self._scale = label("", role="small")
+        self._scale.setToolTip("The mean length on the stage of one image px: the square root of |det M|.")
+        mg.addWidget(self._scale, 3, 0, 1, 6)
+        mg.setColumnStretch(5, 1)
         g.addWidget(self.matrix, 5, 0, 1, 2)
         lay.addWidget(cal)
 
         # --- stage ---
+        # One row per setting: its name with the value in use under it, the x and y boxes, buttons.
         st = Section("Stage")
         g = st.body
-        g.setColumnStretch(0, 1)
         g.setColumnStretch(1, 1)
+        g.setColumnStretch(2, 1)
         self.home_x_btn = QtWidgets.QPushButton("X")
         self.home_y_btn = QtWidgets.QPushButton("Y")
         self.home_both_btn = QtWidgets.QPushButton("Both")
         for b in (self.home_x_btn, self.home_y_btn, self.home_both_btn):
             b.setToolTip("Device home: the motor runs to its mechanical zero (slow, full travel).")
         g.addWidget(label("Device home"), 0, 0)
-        g.addLayout(_row(self.home_x_btn, self.home_y_btn, self.home_both_btn), 0, 1, 1, 2)
+        g.addLayout(_row(self.home_x_btn, self.home_y_btn, self.home_both_btn), 0, 1, 1, 3)
 
-        self.user_home_reading = label("", tone="label")
+        self.user_home_reading = label("", role="small")
         self.user_home_x = NumberBox(decimals=3, minimum=-100, maximum=100, unit="mm", step=0.1)
         self.user_home_y = NumberBox(decimals=3, minimum=-100, maximum=100, unit="mm", step=0.1)
         self.user_home_set_btn = QtWidgets.QPushButton("Set")
@@ -112,23 +135,21 @@ class SetupStep(QtWidgets.QWidget):
                                           "Kept in the calibration file.")
         self.user_home_here_btn = QtWidgets.QPushButton("Here")
         self.user_home_here_btn.setToolTip("Fill x, y with where the stage is now.")
-        g.addWidget(label("User home"), 1, 0)
-        g.addWidget(self.user_home_reading, 1, 1, 1, 2)
-        g.addWidget(self.user_home_x, 2, 0)
-        g.addWidget(self.user_home_y, 2, 1)
-        g.addLayout(_row(self.user_home_set_btn, self.user_home_here_btn), 2, 2)
+        g.addWidget(_named("User home", self.user_home_reading), 1, 0)
+        g.addWidget(self.user_home_x, 1, 1)
+        g.addWidget(self.user_home_y, 1, 2)
+        g.addLayout(_row(self.user_home_set_btn, self.user_home_here_btn), 1, 3)
 
-        self.backlash_reading = label("", tone="label")
+        self.backlash_reading = label("", role="small")
         self.backlash_x = NumberBox(decimals=4, minimum=0, maximum=1, unit="mm", step=0.001)
         self.backlash_y = NumberBox(decimals=4, minimum=0, maximum=1, unit="mm", step=0.001)
         self.backlash_set_btn = QtWidgets.QPushButton("Set")
         self.backlash_set_btn.setToolTip("Send x, y to the motors (they report what they took). "
                                          "Kept in the calibration file.")
-        g.addWidget(label("Backlash"), 3, 0)
-        g.addWidget(self.backlash_reading, 3, 1, 1, 2)
-        g.addWidget(self.backlash_x, 4, 0)
-        g.addWidget(self.backlash_y, 4, 1)
-        g.addLayout(_row(self.backlash_set_btn), 4, 2)
+        g.addWidget(_named("Backlash", self.backlash_reading), 2, 0)
+        g.addWidget(self.backlash_x, 2, 1)
+        g.addWidget(self.backlash_y, 2, 2)
+        g.addLayout(_row(self.backlash_set_btn), 2, 3)
         for box, axis in ((self.user_home_x, "x"), (self.user_home_y, "y"),
                           (self.backlash_x, "x"), (self.backlash_y, "y")):
             box.setPrefix(f"{axis}  ")
@@ -149,7 +170,7 @@ class SetupStep(QtWidgets.QWidget):
         if calibrating:
             done, needed = clicks
             text = f"Calibrating: spot {min(done + 1, needed)} of {needed}."
-            detail = ("Jog the beam to a new spot (Move stage, below), then click the laser spot on "
+            detail = ("Jog the beam to a new spot (Move stage, above), then click the laser spot on "
                       "the image. The spots must not lie on one line.")
             tone = "path"
         elif state == "none":
@@ -167,7 +188,7 @@ class SetupStep(QtWidgets.QWidget):
         self.cal_detail.setText(detail)
         self.cal_detail.setVisible(bool(detail))
         self.cancel_btn.setVisible(calibrating)
-        for w in (self.calibrate_btn, self.spots):
+        for w in (self.calibrate_btn, self._spots_label, self.spots):
             w.setVisible(not calibrating)
         self.restore_camera_btn.setVisible(state == "stale")
         show = M is not None and not calibrating
@@ -175,10 +196,11 @@ class SetupStep(QtWidgets.QWidget):
         if show:
             scale = abs(float(M[0][0] * M[1][1] - M[0][1] * M[1][0])) ** 0.5
             rows = ((f"{M[0][0]:.6f}", f"{M[0][1]:.6f}"), (f"{M[1][0]:.6f}", f"{M[1][1]:.6f}"),
-                    (f"{b[0]:.4f}", f"{b[1]:.4f}"), (f"{scale:.6f} mm/px", ""))
+                    (f"{b[0]:.4f}",), (f"{b[1]:.4f}",))
             for cells, texts in zip(self._m, rows):
                 for cell, t in zip(cells, texts):
                     cell.setText(t.replace("-", "−"))
+            self._scale.setText(f"Scale: 1 image px = {scale:.6f} mm on the stage")
 
     def settings(self) -> Dict[str, Any]:
         return {"spots": self.spots.value()}
@@ -189,14 +211,15 @@ class SetupStep(QtWidgets.QWidget):
 
     def show_user_home(self, x: Optional[float], y: Optional[float]) -> None:
         """The user home [mm]; None: not set."""
-        self.user_home_reading.setText("not set" if x is None and y is None else f"x {_mm(x)} mm,  y {_mm(y)} mm")
+        self.user_home_reading.setText("not set" if x is None and y is None
+                                       else f"stored: x {_mm(x)}, y {_mm(y)} mm")
         if x is not None and y is not None:
             self.user_home_x.set_quietly(x)
             self.user_home_y.set_quietly(y)
 
     def show_backlash(self, x: Optional[float], y: Optional[float], *, fill: Sequence[str] = "XY") -> None:
         """The motors' backlash readings; the boxes of the axes in `fill` take them too."""
-        self.backlash_reading.setText(f"x {_mm(x, 4)} mm,  y {_mm(y, 4)} mm")
+        self.backlash_reading.setText(f"motors: x {_mm(x, 4)}, y {_mm(y, 4)} mm")
         self.backlash_reading.setToolTip("What the motors report.")
         for axis, v, box in (("X", x, self.backlash_x), ("Y", y, self.backlash_y)):
             if v is not None and axis in fill:

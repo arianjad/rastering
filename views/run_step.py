@@ -33,7 +33,7 @@ class RunStep(QtWidgets.QWidget):
         super().__init__(parent)
         lay = QtWidgets.QVBoxLayout(self)
         lay.setContentsMargins(0, 8, 0, 0)
-        lay.setSpacing(18)
+        lay.setSpacing(16)
 
         # --- the raster ---
         r = Section("Raster")
@@ -58,16 +58,24 @@ class RunStep(QtWidgets.QWidget):
         self.rearm_btn = _button("Re-arm with edited pattern",
                                  "Replace the armed path with the pattern on the image, from its first "
                                  "point. It stays as it is: held here, running, or with BLACS.")
+        # Grouped by who steps the raster: this GUI on the left, BLACS on the right; Stop ends either.
         grid = QtWidgets.QGridLayout()
         grid.setHorizontalSpacing(8)
-        grid.setVerticalSpacing(8)
+        grid.setVerticalSpacing(6)
         self.buttons = (self.start_btn, self.arm_blacs_btn, self.step_btn, self.stop_btn,
                         self.hand_btn, self.take_back_btn, self.pause_btn, self.continue_btn)
-        for i, b in enumerate(self.buttons):
-            grid.addWidget(b, i // 2, i % 2)
-        grid.addWidget(self.rearm_btn, 4, 0, 1, 2)
+        grid.addWidget(label("At this GUI", role="caption"), 0, 0, 1, 2)
+        grid.addWidget(label("With BLACS", role="caption"), 0, 3, 1, 2)
+        for b, row, col, span in ((self.start_btn, 1, 0, 1), (self.step_btn, 1, 1, 1),
+                                  (self.pause_btn, 2, 0, 1), (self.continue_btn, 2, 1, 1),
+                                  (self.arm_blacs_btn, 1, 3, 2), (self.hand_btn, 2, 3, 1),
+                                  (self.take_back_btn, 2, 4, 1), (self.stop_btn, 3, 0, 5)):
+            grid.addWidget(b, row, col, 1, span)
+        grid.addWidget(self.rearm_btn, 4, 0, 1, 5)
+        grid.setColumnMinimumWidth(2, 8)           # a gap between the two groups
+        for c in (0, 1, 3, 4):
+            grid.setColumnStretch(c, 1)
         g.addLayout(grid, 1, 0, 1, 2)
-        lay.addWidget(r)
 
         # --- how to run ---
         h = Section("How to run")
@@ -98,7 +106,8 @@ class RunStep(QtWidgets.QWidget):
         g.addWidget(self.delay, 0, 2)
         g.addWidget(self.pingpong, 1, 0, 1, 3)
         g.setColumnStretch(2, 1)
-        lay.addWidget(h)
+        lay.addWidget(h)               # first: it sets what Start / Arm here does
+        lay.addWidget(r)
 
         # --- go to a point ---
         p = Section("Go to a point")
@@ -126,11 +135,11 @@ class RunStep(QtWidgets.QWidget):
         self.record_file = label("", role="small")
         self.trail = IntBox(0, 10000, "positions", 10)
         self.trail.setToolTip("Show where the spot has been: the last N positions as dots (0: none).")
-        g.addWidget(self.record, 0, 0, 1, 2)
-        g.addWidget(self.record_file, 1, 0, 1, 2)
-        g.addWidget(label("Trail on image"), 2, 0)
-        g.addWidget(self.trail, 2, 1)
-        g.setColumnStretch(2, 1)
+        g.addWidget(self.record, 0, 0)
+        g.addWidget(label("Trail on image"), 0, 2)
+        g.addWidget(self.trail, 0, 3)
+        g.addWidget(self.record_file, 1, 0, 1, 4)
+        g.setColumnStretch(1, 1)
         lay.addWidget(ph)
         self.show_record_file("")
         lay.addStretch(1)

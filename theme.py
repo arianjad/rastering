@@ -270,7 +270,7 @@ QSplitter::handle {{ background: {t['rule']}; }}
 
 /* Control bar */
 #controlBar {{ background: {t['panel']}; border-bottom: 1px solid {t['rule']}; }}
-#stateBlock {{ border-radius: 3px; padding: 0px 14px; }}
+#stateBlock {{ border-radius: 3px; padding: 0px 12px; }}
 #stateBlock[look="off"] {{ background: transparent; color: {t['label']}; border: 1px solid {t['rule']}; }}
 #stateBlock[look="auto"] {{ background: {t['auto']}; color: {t['on_auto']}; border: 1px solid {t['auto_edge']}; }}
 #stateBlock[look="held"] {{ background: transparent; color: {t['ink']}; border: 3px double {t['auto_edge']}; }}

@@ -62,7 +62,7 @@ class JogPad(QtWidgets.QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(8)
         top = QtWidgets.QHBoxLayout()
-        top.setSpacing(14)
+        top.setSpacing(16)
         v.addLayout(top)
 
         self.step_box = NumberBox(decimals=3, minimum=0.001, maximum=12.0, unit="mm", step=0.01)
@@ -94,6 +94,7 @@ class JogPad(QtWidgets.QWidget):
             pad.setRowMinimumHeight(i, BUTTON_PX)
         top.addLayout(pad)
 
+        # Right of the pad: the two step sizes, then where to go, each under a caption.
         form = QtWidgets.QGridLayout()
         form.setHorizontalSpacing(8)
         form.setVerticalSpacing(6)
@@ -101,29 +102,36 @@ class JogPad(QtWidgets.QWidget):
         self.y_box = NumberBox(decimals=3, minimum=-1000, maximum=1000, unit="mm", step=0.1)
         self.x_box.setToolTip("Stage x to go to [mm].")
         self.y_box.setToolTip("Stage y to go to [mm].")
-        rows = (("Fine", self.step_box), ("Coarse", self.coarse_box), ("x", self.x_box), ("y", self.y_box))
-        for r, (name, box) in enumerate(rows):
-            form.addWidget(label(name), r, 0)
-            form.addWidget(box, r, 1)
+        form.addWidget(label("Step per click", role="caption"), 0, 0, 1, 2)
+        form.addWidget(label("Go to", role="caption"), 0, 3, 1, 2)
+        for r, (n1, b1, n2, b2) in enumerate((("Fine", self.step_box, "x", self.x_box),
+                                              ("Coarse", self.coarse_box, "y", self.y_box)), start=1):
+            form.addWidget(label(n1), r, 0)
+            form.addWidget(b1, r, 1)
+            form.addWidget(label(n2), r, 3)
+            form.addWidget(b2, r, 4)
         form.setColumnStretch(1, 1)
-        top.addLayout(form, 1)
+        form.setColumnStretch(4, 1)
+        form.setColumnMinimumWidth(2, 8)
 
-        row = QtWidgets.QHBoxLayout()
-        row.setSpacing(8)
         self.go_btn = QtWidgets.QPushButton("Go to x, y")
         self.go_btn.setToolTip("Move the stage to x, y above [mm].")
         self.go_btn.clicked.connect(lambda: self.go_to_requested.emit(self.x_box.value(), self.y_box.value()))
         self.home_btn = QtWidgets.QPushButton("Go to user home")
         self.home_btn.setToolTip("Move the stage to the stored user home position.")
         self.home_btn.clicked.connect(self.home_requested.emit)
-        row.addWidget(self.go_btn)
-        row.addWidget(self.home_btn)
-        row.addStretch(1)
-        v.addLayout(row)
+        form.addWidget(self.go_btn, 3, 3, 1, 2)
+        form.addWidget(self.home_btn, 4, 3, 1, 2)
+        form.setRowStretch(5, 1)
+        top.addLayout(form, 1)
 
-        self.answer = _line(v)         # the last hand move's warning, next to the buttons
-        self.reason = _line(v)
-        self.note = _line(v)
+        # The lines about moves sit beside the arrows, under the step boxes.
+        lines = QtWidgets.QVBoxLayout()
+        lines.setSpacing(4)
+        form.addLayout(lines, 3, 0, 3, 2, QtCore.Qt.AlignTop)
+        self.answer = _line(lines)     # the last hand move's warning
+        self.reason = _line(lines)
+        self.note = _line(lines)
         self._restyle()
         self._retip()
         theme.changed().connect(self._restyle)
@@ -174,12 +182,12 @@ class JogPad(QtWidgets.QWidget):
         self.reason.setVisible(not on and bool(reason))
 
     def show_answer(self, text: str, red: bool = False) -> None:
-        """What the last hand move cost or why it did not run, under the buttons ("" hides it)."""
+        """What the last hand move cost or why it did not run, beside the arrows ("" hides it)."""
         self.answer.setText(sentence(text))
         set_prop(self.answer, "tone", "fault" if red else "")
         self.answer.setVisible(bool(text))
 
     def show_note(self, text: str) -> None:
-        """One quiet line under the pad ("" hides it)."""
+        """One quiet line beside the arrows ("" hides it)."""
         self.note.setText(text)
         self.note.setVisible(bool(text))

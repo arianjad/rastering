@@ -27,8 +27,8 @@ STATE_WORDS = {
 CALIBRATION_STATES = ("none", "collecting", "loaded", "stale")
 
 # The edited notice, by options_edited: the pattern changed, or only a run option (ping-pong).
-EDITED_WORDS = {False: "Pattern edited since arming.\nRe-arm to run it.",
-                True: "Run options changed since arming.\nRe-arm to use them."}
+EDITED_WORDS = {False: "Pattern edited.\nRe-arm to run it.",
+                True: "Run options changed.\nRe-arm to use them."}
 
 _KEEP = object()   # set_status: argument not given, keep what is shown
 
@@ -77,18 +77,17 @@ def mm_words(v: Optional[float]) -> str:
 
 
 class _Field(QtWidgets.QWidget):
-    """Caption above a value."""
+    """Caption left of its value, on one line."""
 
     def __init__(self, caption: str, value_role: str = "value", parent=None):
         super().__init__(parent)
-        lay = QtWidgets.QVBoxLayout(self)
+        lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(2)
+        lay.setSpacing(8)
         self.caption = label(caption, role="caption")
         self.value = label("—", role=value_role)
-        lay.addWidget(self.caption)
-        lay.addStretch(1)                 # captions share the top line, values the bottom
-        lay.addWidget(self.value)
+        lay.addWidget(self.caption, 0, QtCore.Qt.AlignVCenter)
+        lay.addWidget(self.value, 0, QtCore.Qt.AlignVCenter)
 
     def show_value(self, text: str, tone: str = "", tip: str = "") -> None:
         if self.value.text() != text:
@@ -98,7 +97,7 @@ class _Field(QtWidgets.QWidget):
 
 
 class ControlBar(QtWidgets.QWidget):
-    """One row across the top of the window.
+    """One line across the top of the window, each caption left of its value.
 
     set_status(state=, x_mm=, y_mm=, point_index=, path_len=, calibration=,
                cal_clicks=, pattern_edited=, camera_fps=)
@@ -109,8 +108,8 @@ class ControlBar(QtWidgets.QWidget):
         self.setObjectName("controlBar")
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         lay = QtWidgets.QHBoxLayout(self)
-        lay.setContentsMargins(14, 8, 14, 9)
-        lay.setSpacing(26)
+        lay.setContentsMargins(12, 6, 12, 6)
+        lay.setSpacing(16)
 
         # The state block: the one bold element of the window.
         self._state_field = _Field("Raster")
@@ -120,28 +119,25 @@ class ControlBar(QtWidgets.QWidget):
         self.state_block.setObjectName("stateBlock")
         self.state_block.setAlignment(QtCore.Qt.AlignCenter)
         self._state_field.layout().replaceWidget(old, self.state_block)
-        self._state_field.layout().setSpacing(4)
         old.deleteLater()
         self._state_field.value = self.state_block
 
         # Stage position, in the spot colour like the crosshair on the image.
         pos = QtWidgets.QWidget()
-        pl = QtWidgets.QVBoxLayout(pos)
-        pl.setContentsMargins(0, 0, 0, 0)
-        pl.setSpacing(2)
-        pl.addWidget(label("Stage position", role="caption"))
-        pl.addStretch(1)
-        row = QtWidgets.QHBoxLayout()
+        row = QtWidgets.QHBoxLayout(pos)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
+        row.addWidget(label("Stage", role="caption"), 0, QtCore.Qt.AlignVCenter)
+        row.addSpacing(2)
         self.x_value = label("—", role="position", tone="spot")
         self.y_value = label("—", role="position", tone="spot")
         for name, val in (("X", self.x_value), ("Y", self.y_value)):
-            val.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignBaseline)
-            row.addWidget(label(name, role="value", tone="label"), 0, QtCore.Qt.AlignBaseline)
-            row.addWidget(val, 0, QtCore.Qt.AlignBaseline)
-            row.addWidget(label("mm", role="value", tone="label"), 0, QtCore.Qt.AlignBaseline)
-            row.addSpacing(12)
-        pl.addLayout(row)
+            val.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+            row.addWidget(label(name, role="value", tone="label"), 0, QtCore.Qt.AlignVCenter)
+            row.addWidget(val, 0, QtCore.Qt.AlignVCenter)
+            row.addWidget(label("mm", role="value", tone="label"), 0, QtCore.Qt.AlignVCenter)
+            if name == "X":
+                row.addSpacing(10)
         lay.addWidget(pos)
 
         self.point = _Field("Point")
@@ -158,8 +154,7 @@ class ControlBar(QtWidgets.QWidget):
 
         lay.addStretch(1)
         self.camera = _Field("Camera")
-        self.camera.value.setAlignment(QtCore.Qt.AlignRight)
-        self.camera.caption.setAlignment(QtCore.Qt.AlignRight)
+        self.camera.value.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
         lay.addWidget(self.camera)
 
         self._status = dict(state="off", x_mm=None, y_mm=None, point_index=None, path_len=0,
@@ -203,8 +198,8 @@ class ControlBar(QtWidgets.QWidget):
             w.ensurePolished()            # role fonts come from the stylesheet
         fm = self.state_block.fontMetrics()
         words = [w for w, _, _ in STATE_WORDS.values()]
-        self.state_block.setFixedWidth(max(fm.horizontalAdvance(w) for w in words) + 2 * 14 + 8)
-        self.state_block.setFixedHeight(fm.height() + 12)
+        self.state_block.setFixedWidth(max(fm.horizontalAdvance(w) for w in words) + 2 * 12 + 4)
+        self.state_block.setFixedHeight(fm.height() + 8)
         pm = self.x_value.fontMetrics()
         for v in (self.x_value, self.y_value):
             v.setMinimumWidth(pm.horizontalAdvance("-00.000") + 2)
@@ -212,6 +207,11 @@ class ControlBar(QtWidgets.QWidget):
         self.point.value.setMinimumWidth(vm.horizontalAdvance("8888 of 8888"))
         self.calibration.value.setMinimumWidth(vm.horizontalAdvance(calibration_words("stale")[0]))
         self.camera.value.setMinimumWidth(vm.horizontalAdvance("No frames"))
+        # One height whether the two-line edited notice shows or not: the image below keeps its size.
+        self.edited_notice.ensurePolished()
+        m = self.layout().contentsMargins()
+        self.setFixedHeight(max(self.state_block.height(), self.edited_notice.sizeHint().height(),
+                                self.x_value.sizeHint().height()) + m.top() + m.bottom())
 
     def changeEvent(self, event):
         super().changeEvent(event)

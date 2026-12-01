@@ -33,7 +33,7 @@ from views.setup_step import SetupStep
 HERE = os.path.dirname(os.path.abspath(__file__))
 XY = Tuple[float, float]
 SETUP, PATTERN, RUN = range(3)
-LEFT_WIDTH = 420          # left column [logical px]
+LEFT_WIDTH = 600          # left column [logical px]: at 1280 x 900 the camera image keeps its full height
 NO_FRAMES_S = 3.0         # no fps report for this long: the camera shows "No frames" [s]
 TRAIL_KEEP = 10_000       # positions kept for the trail
 
@@ -213,11 +213,22 @@ class RasterWindow(QtWidgets.QMainWindow):
         left = QtWidgets.QWidget()
         left.setFixedWidth(LEFT_WIDTH)
         lv = QtWidgets.QVBoxLayout(left)
-        lv.setContentsMargins(14, 10, 14, 12)
+        lv.setContentsMargins(12, 8, 12, 12)
         lv.setSpacing(8)
+
+        # Move stage first: always visible, always in the same place, whatever step is shown.
+        move = Section("Move stage")
+        self._moving = label("Stage moving…", role="small")
+        self._moving.hide()
+        move.head.addWidget(self._moving)
+        self.jog = JogPad()
+        move.body.addWidget(self.jog, 0, 0)
+        move.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
+        lv.addWidget(move)
+        lv.addSpacing(4)
+
         self.rail = StepRail()
         lv.addWidget(self.rail)
-
         self.camera_panel = CameraPanel()
         self.setup = SetupStep(self.camera_panel)
         self.pattern = PatternStep()
@@ -226,15 +237,6 @@ class RasterWindow(QtWidgets.QMainWindow):
         for page in (self.setup, self.pattern, self.run):
             self.pages.addWidget(_scrolled(page))
         lv.addWidget(self.pages, 1)
-
-        move = Section("Move stage")
-        self._moving = label("Stage moving…", role="small")
-        self._moving.hide()
-        move.head.addWidget(self._moving)
-        self.jog = JogPad()
-        move.body.addWidget(self.jog, 0, 0)
-        lv.addSpacing(6)
-        lv.addWidget(move)
         mid.addWidget(left)
 
         rule = QtWidgets.QFrame()
