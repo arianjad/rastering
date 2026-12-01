@@ -377,7 +377,7 @@ class RasterWindow(QtWidgets.QMainWindow):
         s, cal_state = self._snap, self.calibration_state()
         self.bar.set_status(state=s.state, point_index=s.point_index, path_len=len(s.path),
                             calibration=cal_state, cal_clicks=self._cal_progress,
-                            shots_per_point=s.shots_per_step, pattern_edited=s.path_edited,
+                            pattern_edited=s.path_edited,
                             options_edited=s.options_edited, camera_fps=self._fps)
         self.rail.show_progress(self._fps is not None, cal_state, len(self._points), s.state)
         cf = self.ctl.calibration_file
@@ -387,7 +387,7 @@ class RasterWindow(QtWidgets.QMainWindow):
                                     clicks=self._cal_progress)
         set_prop(self.setup.calibrate_btn, "kind", "primary" if cal_state in ("none", "stale") else "")
         self.run.show_state(s.state, path_len=len(s.path), selected=s.selected_index,
-                            shots=s.shots_per_step, dropped=s.dropped)
+                            dropped=s.dropped)
         self._apply_gates()
 
     def _apply_gates(self) -> None:

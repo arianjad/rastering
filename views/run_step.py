@@ -13,7 +13,7 @@ from .widgets import IntBox, NumberBox, Section, label, set_prop
 STATE_SENTENCES = {
     "off": "Nothing moves the stage on its own.",
     "local": "Armed and held here: Step moves to the next point; Continue runs on by itself.",
-    "armed": "BLACS steps the stage: one point per group of shots.",
+    "armed": "BLACS steps the stage: one point each time a shot asks for it. Nothing moves until then.",
     "running": "Running: the stage goes through the points by itself.",
 }
 
@@ -41,8 +41,8 @@ class RunStep(QtWidgets.QWidget):
         self.sentence.setWordWrap(True)
         g.addWidget(self.sentence, 0, 0, 1, 2)
         self.start_btn = _button("Start", "")
-        self.arm_blacs_btn = _button("Arm for BLACS", "Arm the pattern; BLACS steps it, one point per "
-                                                      "group of shots. Nothing moves until the first shot.")
+        self.arm_blacs_btn = _button("Arm for BLACS", "Arm the pattern; BLACS steps it, one point each "
+                                                      "time a shot asks for it. Nothing moves until then.")
         self.step_btn = _button("Step", "Move to the next point of the armed path.")
         self.stop_btn = _button("Stop", "End the raster, BLACS's too; queued points are dropped. A move "
                                          "already under way finishes. Esc stops the GUI's own run only.")
@@ -71,7 +71,7 @@ class RunStep(QtWidgets.QWidget):
         g = h.body
         self.continuous = QtWidgets.QCheckBox("Continuous")
         self.continuous.setToolTip("On: Start runs through the points by itself. Off: Arm, then Step "
-                                   "at the GUI. BLACS always steps one point per shot.")
+                                   "at the GUI.")
         self.delay = NumberBox(decimals=3, minimum=0.0, maximum=60.0, unit="s", step=0.05)
         self.delay.setToolTip("Continuous run: wait this long at each point [s].")
         self.delay_label = label("Delay per point")
@@ -83,9 +83,6 @@ class RunStep(QtWidgets.QWidget):
         g.addWidget(self.delay_label, 0, 1, QtCore.Qt.AlignRight)
         g.addWidget(self.delay, 0, 2)
         g.addWidget(self.pingpong, 1, 0, 1, 3)
-        self.shots = label("—")
-        g.addWidget(label("Shots per point"), 2, 0)
-        g.addWidget(self.shots, 2, 1, 1, 2)
         g.setColumnStretch(2, 1)
         lay.addWidget(h)
 
@@ -142,7 +139,7 @@ class RunStep(QtWidgets.QWidget):
         self.start_btn.setToolTip(tip)
 
     # ---------------- program -> view ----------------
-    def show_state(self, state: str, *, path_len: int, selected: int, shots: int, dropped: int) -> None:
+    def show_state(self, state: str, *, path_len: int, selected: int, dropped: int) -> None:
         sentence = STATE_SENTENCES.get(state, state)
         if dropped:
             sentence += f" {dropped} pattern points were outside the stage travel and left out."
@@ -156,7 +153,6 @@ class RunStep(QtWidgets.QWidget):
             box.setValue(want[1])
             box.blockSignals(False)
         self.point_of.setText(f"of {path_len}" if path_len else "of —")
-        self.shots.setText(f"{shots}  (set by BLACS)")
 
     def point_typed(self) -> bool:
         """The Point box shows a point number, entered or only typed (typed numbers count)."""

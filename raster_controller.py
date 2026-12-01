@@ -401,13 +401,6 @@ class SystemController(QObject):
         self._stepped(snap, wrapped, "BLACS: ")
         return i, pt, len(snap.path), wrapped, future
 
-    def set_shots_per_step(self, n: int) -> int:
-        with self._lock:
-            self._session.shots_per_step = int(n)
-            snap = self._session.snapshot()
-        self.raster_changed.emit(snap)
-        return int(n)
-
     # --- calibration ---
 
     def start_calibration(self, required_points: int = MIN_SPOTS, *,

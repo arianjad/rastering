@@ -42,7 +42,7 @@ def test_the_cursor_walks_the_ping_pong_path_and_says_when_it_wraps():
     ("local", RUN, "not_running"),
 ])
 def test_only_the_one_who_holds_the_raster_may_step_it(state, by, code):
-    """Harm stopped: the GUI's Step advances a raster BLACS is counting shots on (BLACS's record
+    """Harm stopped: the GUI's Step advances a raster BLACS is stepping (BLACS's record
     is off by one from then on), BLACS steps a raster the operator holds, or a stale continuous
     run steps a raster that was handed over. A step by anyone but the holder is refused, with
     words, and the cursor does not move."""

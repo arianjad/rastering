@@ -3,7 +3,7 @@
 Pure: no Qt, no threads (the controller holds the lock around every call). The state words:
     OFF      no raster armed
     LOCAL    armed in step mode, stepped at the GUI
-    ARMED    armed in step mode, stepped by BLACS (one point per group of shots)
+    ARMED    armed in step mode, stepped by BLACS: one point each time a shot asks (move_to_next)
     RUNNING  a continuous run at the GUI
 (blacs_link.py maps them onto RaX's raster_mode / raster_owner words.) The path always loops: the
 step after the last point is point 0 again (`wrapped`). A request the state does not allow raises
@@ -53,7 +53,6 @@ class RasterSnapshot:
     dropped: int = 0                   # pattern points left out at arm: outside the stage travel
     point_index: int = -1              # the point last stepped to; -1: none yet
     selected_index: int = -1           # the point picked for "go to"; -1: none
-    shots_per_step: int = 1            # set by BLACS: shots it takes per point
     armed_plan: Optional[RasterPlan] = None
     pending_plan: Optional[RasterPlan] = None
     path_edited: bool = False          # armed, and the Run tab's plan is not the armed one
@@ -65,7 +64,6 @@ class RasterSnapshot:
 class RasterSession:
     def __init__(self):
         self.pending: Optional[RasterPlan] = None
-        self.shots_per_step = 1
         self.run = 0
         self._seq = 0
         self._clear()
@@ -182,7 +180,7 @@ class RasterSession:
         edited = self.state != OFF and self.pending is not None and self.pending != self.plan
         return RasterSnapshot(
             state=self.state, path=self.path, pattern_len=self.pattern_len, dropped=self.dropped,
-            point_index=self.cursor, selected_index=self.selected, shots_per_step=self.shots_per_step,
+            point_index=self.cursor, selected_index=self.selected,
             armed_plan=self.plan, pending_plan=self.pending, path_edited=edited,
             options_edited=edited and self.plan is not None and self.pending.spec == self.plan.spec,
             run=self.run, seq=self._seq)

@@ -2,8 +2,8 @@
 
 Steers the ablation laser spot over a target: a Thorlabs Zelux camera shows the target, two
 Thorlabs Z912 stages (KCube controllers) move it. You calibrate image px to stage mm, draw a
-pattern on the image, then run it from this window or arm it so BLACS (labscript) steps one point
-per shot.
+pattern on the image, then run it from this window or arm it so BLACS (labscript) steps it: one
+point each time a shot asks for it.
 
 ## Run
 
@@ -18,7 +18,7 @@ the BLACS ports (55535, 55536) free, so a simulated copy can run next to the lab
 ## The window
 
 - **Control bar** (top): who moves the stage (OFF, RUNNING, ARMED FOR BLACS, HELD AT GUI), the
-  stage position [mm], the point, the calibration, shots per point, camera frames per second.
+  stage position [mm], the point, the calibration, camera frames per second.
 - **Setup**: calibration (Calibrate: jog the beam to a spot and click the laser spot, once per spot; 3 spots by default, with
   4 or more the log shows the fit error in um;
   Load…, Save as…, Use last, Clear), device home, user home and backlash (kept in the calibration
@@ -26,7 +26,8 @@ the BLACS ports (55535, 55536) free, so a simulated copy can run next to the lab
   display and file start folded: click a heading to open it).
 - **Pattern**: square (rows along x or columns along y), inward spiral, or a hull of corners you
   click on the image, visited column by column (down one, up the next); steps and bounds in image px. The points show on the image as you edit.
-- **Run**: Start (continuous) or Arm here (step with Step), Arm for BLACS, Hand to BLACS / Take
+- **Run**: Start (continuous) or Arm here (step with Step), Arm for BLACS (the stage moves one point
+  each time a BLACS shot asks for it, nothing moves until then), Hand to BLACS / Take
   back, Stop (Esc stops the GUI's own run, not BLACS's), Re-arm with edited pattern, go to a point, position history.
 - **Move stage** (always visible): the inner arrows move the spot on the image by the fine step,
   the outer double arrows by the coarse step [mm], one step per click. A move's warning shows under
@@ -41,7 +42,8 @@ the BLACS ports (55535, 55536) free, so a simulated copy can run next to the lab
 RaX's protocol (`blacs_link.py`; envelope from RaX's `zmq_v2.py`, beambox-daq `bbx_zmq.zmq_v2`):
 BLACS sends requests to port 55535 (REQ/REP) and listens to the live state on port 55536
 (PUB/SUB). Requests: move to x, y [px] (`laser_raster_xy`), arm (`arm_raster`: the pattern set up
-in the window), next point (`move_to_next`), shots per point, disarm, and read the position. A request the GUI
+in the window), next point (`move_to_next`: sent before each shot whose sequence asks for a step), disarm,
+and read the position. A request the GUI
 can do is done; what it cost (a move outside the travel, off BLACS's armed path) comes back in the
 reply's `warning`.
 Published: the position [px] about 4 times a second; heartbeat, raster mode, owner, calibration

@@ -6,7 +6,7 @@ PUB part of `SystemController._zmq_loop`, `raster_point_meta`). The envelope, HE
 RaX's zmq_v2.py (beambox-daq `bbx_zmq.zmq_v2`, copied whole from RaX).
 
 Requests (REP socket, config.py NetworkConfig.zmq_bind, port 55535). x, y are camera px. BLACS
-sends every value as a float (arm_raster 0.0, shots_per_step 2.0), as RaX does.
+sends every value as a float (arm_raster 0.0, move_to_next 1.0), as RaX does.
     PROGRAM_VALUE laser_raster_xy [x, y]    one move of both axes (args.frame "motor": [mm])
     PROGRAM_VALUE laser_raster_x_coord v    one axis; the other stays where the stage is (also _y_)
     PROGRAM_VALUE arm_raster 0              arm the Run tab's pattern for BLACS, or take the raster
@@ -18,7 +18,6 @@ sends every value as a float (arm_raster 0.0, shots_per_step 2.0), as RaX does.
                                             Held at the GUI or a continuous run: the point it is
                                             at with held: true, nothing moves. Nothing armed: {in_place: true,
                                             target_xy, frame}, nothing moves.
-    PROGRAM_VALUE shots_per_step n          shown in the GUI: {shots_per_step}
     PROGRAM_VALUE disarm_raster 1           the GUI steps the raster BLACS had: {disarmed}
                                             (false: BLACS had none; a GUI run goes on)
     CHECK_VALUE laser_raster_x_coord[_monitor]   where the stage is [px] (also _y_)
@@ -94,8 +93,6 @@ class RaxLink(RemoteControlServerBase):
                          **({"warning": armed["warning"]} if "warning" in armed else {})}
             elif connection == "move_to_next":
                 extra = self._move_to_next(limit)
-            elif connection == "shots_per_step":
-                extra = {"shots_per_step": self.c.set_shots_per_step(_shots(value))}
             elif connection == "disarm_raster":
                 extra = {"disarmed": self.c.blacs_disarm()}
             else:
@@ -331,13 +328,3 @@ def _pair(value):
         raise Refused("invalid_value", f"value must be a pair of finite numbers [x, y]; got {value!r}")
     return x, y
 
-
-def _shots(value) -> int:
-    """BLACS sends numbers as floats (2.0, or 2.9999999999): rounded, not truncated."""
-    try:
-        n = int(round(float(value)))
-    except (TypeError, ValueError, OverflowError):
-        n = 0
-    if n < 1:
-        raise Refused("invalid_value", f"shots_per_step must be an integer >= 1; got {value!r}")
-    return n

@@ -265,24 +265,11 @@ def test_a_move_that_takes_too_long_says_it_is_still_queued_and_will_run(tmp_pat
         g.close()
 
 
-def test_shots_per_step_is_held_by_the_gui_and_reported(gui):
-    """Harm stopped: shots per step set in the BLACS tab is not what the GUI shows (the operator
-    reads one number, BLACS steps by another), or a zero count reaches the GUI. A set is stored,
-    answered and reaches the window; 0 answers invalid_value."""
-    assert _ok(gui.blacs.program("shots_per_step", 3))["shots_per_step"] == 3
-    assert gui.snaps[-1].shots_per_step == 3
-    assert _err(gui.blacs.program("shots_per_step", 0))[1] == "invalid_value"
-    assert gui.ctl.raster_snapshot().shots_per_step == 3
-
-
 def test_blacs_float_values_are_taken_as_the_whole_numbers_they_stand_for(gui):
-    """Harm stopped: BLACS sends every value as a float, as RaX does (arm_raster 0.0, shots_per_step
-    2.0, move_to_next 1.0); a GUI that wants ints refuses them, or truncates a count that arrives
-    as 2.9999999999 to 2, so the GUI shows another shots per point than BLACS steps by. Floats
-    work for every request; a count is rounded, not truncated."""
+    """Harm stopped: BLACS sends every value as a float, as RaX does (arm_raster 0.0,
+    move_to_next 1.0, disarm_raster 1.0); a GUI that wants ints refuses them, so the sequence's
+    step or BLACS's arm never happens. Floats work for every request."""
     _ok(gui.blacs.program("arm_raster", 0.0))
-    assert _ok(gui.blacs.program("shots_per_step", 2.0))["shots_per_step"] == 2
-    assert _ok(gui.blacs.program("shots_per_step", 2.9999999999))["shots_per_step"] == 3
     assert _ok(gui.blacs.program("move_to_next", 1.0))["point_index"] == 0
     assert _ok(gui.blacs.program("disarm_raster", 1.0))["disarmed"] is True
     gui.ctl.stop_raster()

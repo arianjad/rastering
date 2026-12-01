@@ -18,7 +18,8 @@ STATE_WORDS = {
     "off": ("OFF", "off", "No raster. The stage moves only when you move it."),
     "running": ("RUNNING", "auto", "A continuous raster started at this GUI moves the stage."),
     "armed": ("ARMED FOR BLACS", "auto",
-              "BLACS moves the stage: one point per group of shots."),
+              "BLACS moves the stage: one point each time a shot asks for it. "
+              "Nothing moves until then."),
     "local": ("HELD AT GUI", "held",
               "Armed, but held here: BLACS leaves it alone until you hand it back."),
 }
@@ -100,7 +101,7 @@ class ControlBar(QtWidgets.QWidget):
     """One row across the top of the window.
 
     set_status(state=, x_mm=, y_mm=, point_index=, path_len=, calibration=,
-               cal_clicks=, shots_per_point=, pattern_edited=, camera_fps=)
+               cal_clicks=, pattern_edited=, camera_fps=)
     Every argument is optional; one left out keeps what is shown."""
 
     def __init__(self, parent=None):
@@ -147,8 +148,6 @@ class ControlBar(QtWidgets.QWidget):
         lay.addWidget(self.point)
         self.calibration = _Field("Calibration")
         lay.addWidget(self.calibration)
-        self.shots = _Field("Shots per point")
-        lay.addWidget(self.shots)
 
         self.edited_notice = label(EDITED_WORDS[False], role="small")
         self.edited_notice.setObjectName("editedNotice")
@@ -164,7 +163,7 @@ class ControlBar(QtWidgets.QWidget):
         lay.addWidget(self.camera)
 
         self._status = dict(state="off", x_mm=None, y_mm=None, point_index=None, path_len=0,
-                            calibration="none", cal_clicks=None, shots_per_point=None,
+                            calibration="none", cal_clicks=None,
                             pattern_edited=False, options_edited=False, camera_fps=None)
         self._fix_widths()
         self._show()
@@ -174,19 +173,19 @@ class ControlBar(QtWidgets.QWidget):
         return dict(self._status)
 
     def set_status(self, *, state=_KEEP, x_mm=_KEEP, y_mm=_KEEP, point_index=_KEEP,
-                   path_len=_KEEP, calibration=_KEEP, cal_clicks=_KEEP, shots_per_point=_KEEP,
+                   path_len=_KEEP, calibration=_KEEP, cal_clicks=_KEEP,
                    pattern_edited=_KEEP, options_edited=_KEEP, camera_fps=_KEEP) -> None:
         """state: "off" | "running" | "armed" | "local" (raster_session.py's state words).
         x_mm, y_mm: stage position [mm], None = unknown.
         point_index: 0-based point the stage was last stepped to (-1/None = none yet);
         path_len: points in the armed path (0 = none; ping-pong counts the way back).
         calibration: "none" | "collecting" | "loaded" | "stale"; cal_clicks: (done, needed).
-        shots_per_point: int or None. pattern_edited: the path on screen differs from
+        pattern_edited: the path on screen differs from
         the armed one; options_edited: by a run option only (the notice says so).
         camera_fps: frames/s, None = no frames arriving."""
         new = {k: v for k, v in dict(
             state=state, x_mm=x_mm, y_mm=y_mm, point_index=point_index, path_len=path_len,
-            calibration=calibration, cal_clicks=cal_clicks, shots_per_point=shots_per_point,
+            calibration=calibration, cal_clicks=cal_clicks,
             pattern_edited=pattern_edited, options_edited=options_edited,
             camera_fps=camera_fps).items() if v is not _KEEP}
         if all(self._status.get(k) == v for k, v in new.items()):
@@ -200,7 +199,7 @@ class ControlBar(QtWidgets.QWidget):
     def _fix_widths(self) -> None:
         """Fixed widths so live values never shift their neighbours."""
         for w in (self.state_block, self.x_value, self.y_value, self.point.value, self.camera.value,
-                  self.calibration.value, self.shots.value):
+                  self.calibration.value):
             w.ensurePolished()            # role fonts come from the stylesheet
         fm = self.state_block.fontMetrics()
         words = [w for w, _, _ in STATE_WORDS.values()]
@@ -212,8 +211,6 @@ class ControlBar(QtWidgets.QWidget):
         vm = self.point.value.fontMetrics()
         self.point.value.setMinimumWidth(vm.horizontalAdvance("8888 of 8888"))
         self.calibration.value.setMinimumWidth(vm.horizontalAdvance(calibration_words("stale")[0]))
-        self.shots.caption.ensurePolished()
-        self.shots.value.setMinimumWidth(self.shots.caption.fontMetrics().horizontalAdvance("Shots per point"))
         self.camera.value.setMinimumWidth(vm.horizontalAdvance("No frames"))
 
     def changeEvent(self, event):
@@ -237,10 +234,6 @@ class ControlBar(QtWidgets.QWidget):
 
         text, tone, ctip = calibration_words(s["calibration"], s["cal_clicks"])
         self.calibration.show_value(text, tone, ctip)
-
-        n = s["shots_per_point"]
-        self.shots.show_value("—" if n is None else str(int(n)), "" if n else "label",
-                              "Shots per raster point (BLACS sets it from the sequence).")
 
         text, tone = fps_words(s["camera_fps"])
         self.camera.show_value(text, tone, "Frames per second arriving from the camera.")

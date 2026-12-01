@@ -88,17 +88,16 @@ CAL_CLICKS = [(CX - 250, CY - 200), (CX + 230, CY - 150), (CX - 20, CY + 260)]
 
 BAR_STATES = [
     ("first start: nothing known", dict(state="off", calibration="none", camera_fps=None)),
-    ("off, calibrated", dict(state="off", x_mm=6.234, y_mm=3.118, calibration="loaded", camera_fps=16.9,
-                             shots_per_point=3)),
+    ("off, calibrated", dict(state="off", x_mm=6.234, y_mm=3.118, calibration="loaded", camera_fps=16.9)),
     ("calibrating", dict(state="off", x_mm=6.234, y_mm=3.118, calibration="collecting", cal_clicks=(2, 3),
                          camera_fps=16.9)),
     ("running", dict(state="running", x_mm=7.020, y_mm=4.981, point_index=11, path_len=48,
-                     calibration="loaded", shots_per_point=3, camera_fps=16.9)),
+                     calibration="loaded", camera_fps=16.9)),
     ("armed for BLACS, edited", dict(state="armed", x_mm=10.475, y_mm=11.902, point_index=30, path_len=96,
-                                     calibration="loaded", shots_per_point=3, pattern_edited=True,
+                                     calibration="loaded", pattern_edited=True,
                                      camera_fps=16.9)),
     ("held at GUI, stale", dict(state="local", x_mm=-0.012, y_mm=0.000, point_index=4, path_len=96,
-                                calibration="stale", shots_per_point=1000, camera_fps=None)),
+                                calibration="stale", camera_fps=None)),
 ]
 
 
@@ -223,7 +222,7 @@ def window(state: str, width: int, height: int) -> QtWidgets.QWidget:
         pl.addStretch(1)
         content.setWidget(ph)
         bar.set_status(state="armed", x_mm=SPOT[0] * 0.011 - 1, y_mm=SPOT[1] * 0.011 - 2,
-                       point_index=11, path_len=len(ARMED), calibration="loaded", shots_per_point=3,
+                       point_index=11, path_len=len(ARMED), calibration="loaded",
                        pattern_edited=True, camera_fps=16.9)
         rail.show_progress(True, "loaded", len(PATTERN), "armed")
         view = camera_view("all")
