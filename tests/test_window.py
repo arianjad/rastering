@@ -293,8 +293,8 @@ def test_a_pattern_edit_after_arming_shows_the_edited_notice_until_re_armed(make
 
 
 def test_a_new_delay_reaches_the_armed_raster_at_once_and_is_not_called_a_pattern_edit(make):
-    """Harm stopped: changing only the delay per point of a running raster said "Pattern edited
-    since arming. Re-arm to run it."; the run kept the old delay, and Re-arm restarted it at point 0,
+    """Harm stopped: changing only the delay per point of a running raster said "Pattern edited.
+    Re-arm to run it."; the run kept the old delay, and Re-arm restarted it at point 0,
     so spots were ablated twice. The delay (or Continuous) is taken by the armed raster at once;
     a ping-pong change (a new path) asks for a re-arm as "Run options changed"."""
     rig, win = make(run={"continuous": True, "delay_s": 0.05})

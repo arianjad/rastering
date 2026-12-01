@@ -67,7 +67,7 @@ def build(cfg: config.AppConfig, *, here: str = HERE, remember_theme=None):
     from calibration import remembered_calibration_path
     from camera_thorlabs import ThorCameraThread
     from raster_controller import create_controller, data_files
-    from window import RasterWindow
+    from window import DEFAULT_SIZE, RasterWindow
 
     files = data_files(cfg, here)
     os.makedirs(os.path.dirname(files.pointer), exist_ok=True)
@@ -119,7 +119,7 @@ def main(argv=None) -> int:
 
     controller, camera, win = build(cfg, remember_theme=theme.save_light_pref)
     install_excepthook(win)
-    win.resize(1280, 900)
+    win.resize(*DEFAULT_SIZE)
     win.show()
     camera.start()
     try:

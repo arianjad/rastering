@@ -60,7 +60,7 @@ class JogPad(QtWidgets.QWidget):
         super().__init__(parent)
         v = QtWidgets.QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(8)
+        v.setSpacing(4)
         top = QtWidgets.QHBoxLayout()
         top.setSpacing(16)
         v.addLayout(top)
@@ -124,14 +124,22 @@ class JogPad(QtWidgets.QWidget):
         form.addWidget(self.home_btn, 4, 3, 1, 2)
         form.setRowStretch(5, 1)
         top.addLayout(form, 1)
+        # Tab goes down each column: Fine, Coarse, then x, y and the two Go to buttons.
+        for a, b in ((self.step_box, self.coarse_box), (self.coarse_box, self.x_box),
+                     (self.x_box, self.y_box), (self.y_box, self.go_btn), (self.go_btn, self.home_btn)):
+            QtWidgets.QWidget.setTabOrder(a, b)
 
-        # The lines about moves sit beside the arrows, under the step boxes.
-        lines = QtWidgets.QVBoxLayout()
-        lines.setSpacing(4)
-        form.addLayout(lines, 3, 0, 3, 2, QtCore.Qt.AlignTop)
+        # The lines about moves, under the pad, the whole width. One line's height is kept even
+        # when quiet, so a one-line warning does not push the steps below down.
+        self._lines = QtWidgets.QWidget()
+        lines = QtWidgets.QVBoxLayout(self._lines)
+        lines.setContentsMargins(0, 0, 0, 0)
+        lines.setSpacing(2)
+        v.addWidget(self._lines)
         self.answer = _line(lines)     # the last hand move's warning
         self.reason = _line(lines)
         self.note = _line(lines)
+        self._keep_one_line()
         self._restyle()
         self._retip()
         theme.changed().connect(self._restyle)
@@ -143,6 +151,12 @@ class JogPad(QtWidgets.QWidget):
     def _restyle(self) -> None:
         for b, (dx, dy), _box, coarse in self._arrows():
             b.setIcon(_arrow_icon(_ARROWS[(dx, dy)][1], double=coarse))
+        self._keep_one_line()
+
+    def _keep_one_line(self) -> None:
+        if hasattr(self, "_lines"):
+            self.answer.ensurePolished()
+            self._lines.setMinimumHeight(self.answer.fontMetrics().lineSpacing())
 
     def _retip(self, *_):
         for b, (dx, dy), box, _coarse in self._arrows():
@@ -182,12 +196,12 @@ class JogPad(QtWidgets.QWidget):
         self.reason.setVisible(not on and bool(reason))
 
     def show_answer(self, text: str, red: bool = False) -> None:
-        """What the last hand move cost or why it did not run, beside the arrows ("" hides it)."""
+        """What the last hand move cost or why it did not run, under the arrows ("" hides it)."""
         self.answer.setText(sentence(text))
         set_prop(self.answer, "tone", "fault" if red else "")
         self.answer.setVisible(bool(text))
 
     def show_note(self, text: str) -> None:
-        """One quiet line beside the arrows ("" hides it)."""
+        """One quiet line under the arrows ("" hides it)."""
         self.note.setText(text)
         self.note.setVisible(bool(text))

@@ -76,6 +76,13 @@ class RunStep(QtWidgets.QWidget):
         for c in (0, 1, 3, 4):
             grid.setColumnStretch(c, 1)
         g.addLayout(grid, 1, 0, 1, 2)
+        # Tab keeps the order of before the grouping: Start, Arm for BLACS, Step, Stop, Hand to
+        # BLACS, Take back, Pause, Continue, Re-arm.
+        tab = (self.start_btn, self.arm_blacs_btn, self.step_btn, self.stop_btn, self.hand_btn,
+               self.take_back_btn, self.pause_btn, self.continue_btn, self.rearm_btn)
+        for a, b in zip(tab, tab[1:]):
+            QtWidgets.QWidget.setTabOrder(a, b)
+        lay.addWidget(r)               # added first: Tab reaches the raster buttons first
 
         # --- how to run ---
         h = Section("How to run")
@@ -106,8 +113,7 @@ class RunStep(QtWidgets.QWidget):
         g.addWidget(self.delay, 0, 2)
         g.addWidget(self.pingpong, 1, 0, 1, 3)
         g.setColumnStretch(2, 1)
-        lay.addWidget(h)               # first: it sets what Start / Arm here does
-        lay.addWidget(r)
+        lay.insertWidget(0, h)         # shown first: it sets what Start / Arm here does
 
         # --- go to a point ---
         p = Section("Go to a point")

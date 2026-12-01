@@ -204,7 +204,7 @@ class ControlBar(QtWidgets.QWidget):
         for v in (self.x_value, self.y_value):
             v.setMinimumWidth(pm.horizontalAdvance("-00.000") + 2)
         vm = self.point.value.fontMetrics()
-        self.point.value.setMinimumWidth(vm.horizontalAdvance("8888 of 8888"))
+        self.point.value.setMinimumWidth(vm.horizontalAdvance("100000 of 100000"))
         self.calibration.value.setMinimumWidth(vm.horizontalAdvance(calibration_words("stale")[0]))
         self.camera.value.setMinimumWidth(vm.horizontalAdvance("No frames"))
         # One height whether the two-line edited notice shows or not: the image below keeps its size.

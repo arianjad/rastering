@@ -4,7 +4,8 @@
 
 No camera, no motors, no network port, nothing written outside a temporary folder (calibration
 files, defaults) and OUT_DIR. The theme is applied, never saved. Writes
-    <state>-<dark|light>-<width>.png   at 1280 x 900 and 2560 x 1440 logical px
+    <state>-<dark|light>-<width>.png   at the window's default size (window.DEFAULT_SIZE) and
+                                       2560 x 1440 logical px
 States, in order (each builds on the one before): fresh, calibrating, calibrated, hull, running,
 armed (for BLACS, with an edited pattern and a refusal in the log).
 """
@@ -21,7 +22,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, REPO)
 STATES = ("fresh", "calibrating", "calibrated", "hull", "running", "armed")
-SIZES = ((1280, 900), (2560, 1440))
 
 
 def parse_args(argv=None):
@@ -29,7 +29,7 @@ def parse_args(argv=None):
     p.add_argument("out_dir")
     p.add_argument("--states", default=",".join(STATES))
     p.add_argument("--dark-only", action="store_true")
-    p.add_argument("--sizes", default="1280,2560")
+    p.add_argument("--sizes", default="", help="widths to render, e.g. 1500,2560 (default: both sizes)")
     return p.parse_args(argv)
 
 
@@ -50,7 +50,9 @@ from camera_sim import SimCamera  # noqa: E402
 from camera_thorlabs import DisplayGeometry, ThorCamConfig, ThorCameraThread  # noqa: E402
 from motors_sim import SimulatedMotor  # noqa: E402
 from raster_controller import SystemController  # noqa: E402
-from window import PATTERN, RUN, SETUP, RasterWindow  # noqa: E402
+from window import DEFAULT_SIZE, PATTERN, RUN, SETUP, RasterWindow  # noqa: E402
+
+SIZES = (DEFAULT_SIZE, (2560, 1440))
 
 GEOM = DisplayGeometry(rotation_k=-1, flip_x=False, flip_y=True)       # as camera_params.ini
 CAM = ThorCamConfig(exposure_ms=56.3, gain=24, max_fps=15.0)
@@ -86,11 +88,11 @@ def main() -> int:
                        camera_file=os.path.join(REPO, "camera_params.ini"),
                        log_dir=os.path.join(tmp, "logs"), defaults_path=os.path.join(tmp, "defaults.json"))
     win.setAttribute(QtCore.Qt.WA_DontShowOnScreen, True)
-    win.resize(1280, 900)
+    win.resize(*DEFAULT_SIZE)
     win.show()
     camera.start()
     until(lambda: win.bar.status()["camera_fps"] is not None)
-    widths = {int(w) for w in ARGS.sizes.split(",")}
+    widths = {int(w) for w in ARGS.sizes.split(",")} if ARGS.sizes else {w for w, _ in SIZES}
     wanted = set(ARGS.states.split(","))
 
     def shoot(state: str) -> None:
@@ -108,7 +110,7 @@ def main() -> int:
                 win.grab().save(path)
                 print("wrote", path)
         theme.apply_theme(APP, light=False)
-        win.resize(1280, 900)
+        win.resize(*DEFAULT_SIZE)
         pump(0.1)
 
     # fresh start: no calibration, Setup shown

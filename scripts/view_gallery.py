@@ -8,7 +8,7 @@ Offscreen (no window opens, no camera, no motors, no network). Writes, per theme
     camera-view-<theme>.png              overlays in several states
     parts-<theme>.png                    camera panel, jog pad, step rail, log line
     focus-<theme>.png                    keyboard focus on each kind of control
-Widths are logical px (1280 = half the 4K screen at 150 %, 2560 = all of it).
+Widths are logical px (the window's default width, and 2560 = the whole 4K screen at 150 %).
 --scale sets the device pixel ratio (1.5 = the lab monitor).
 """
 from __future__ import annotations
@@ -50,6 +50,9 @@ from camera_sim import SimCamera  # noqa: E402
 from camera_thorlabs import DisplayGeometry, ThorCamConfig  # noqa: E402
 from views import (CameraPanel, CameraView, ControlBar, JogPad, LogLine, Section, StepRail,  # noqa: E402
                    label, unreachable_mask)
+from window import DEFAULT_SIZE, LEFT_WIDTH  # noqa: E402
+
+COL = LEFT_WIDTH - 24          # the left column's content width [logical px]
 
 # ---------------------------------------------------------------- fake data
 GEOM = DisplayGeometry(rotation_k=-1, flip_x=False, flip_y=True)     # as camera_params.ini
@@ -186,7 +189,7 @@ def log_line(expanded=False) -> LogLine:
 
 
 def window(state: str, width: int, height: int) -> QtWidgets.QWidget:
-    """The parts in the plan's layout (a mock; the window worker builds the real one)."""
+    """The parts laid out as window.py lays them out (a mock: no controller)."""
     w = QtWidgets.QWidget()
     w.setProperty("surface", "ground")
     w.setAttribute(QtCore.Qt.WA_StyledBackground, True)
@@ -199,10 +202,15 @@ def window(state: str, width: int, height: int) -> QtWidgets.QWidget:
     mid.setContentsMargins(0, 0, 0, 0)
     mid.setSpacing(0)
     left = QtWidgets.QWidget()
-    left.setFixedWidth(420)
+    left.setFixedWidth(LEFT_WIDTH)
     lv = QtWidgets.QVBoxLayout(left)
-    lv.setContentsMargins(14, 10, 14, 12)
+    lv.setContentsMargins(12, 8, 12, 12)
     lv.setSpacing(8)
+    move = Section("Move stage")
+    jog = JogPad()
+    move.body.addWidget(jog, 0, 0)
+    lv.addWidget(move)
+    lv.addSpacing(4)
     rail = StepRail()
     lv.addWidget(rail)
     content = QtWidgets.QScrollArea()
@@ -226,14 +234,8 @@ def window(state: str, width: int, height: int) -> QtWidgets.QWidget:
                        pattern_edited=True, camera_fps=16.9)
         rail.show_progress(True, "loaded", len(PATTERN), "armed")
         view = camera_view("all")
+        jog.show_answer("Jog stopped at the travel edge.", red=False)
     lv.addWidget(content, 1)
-    move = Section("Move stage")
-    jog = JogPad()
-    if state != "setup":
-        jog.set_moves_enabled(False, "A raster is active: stop it before moving the stage by hand.")
-    move.body.addWidget(jog, 0, 0)
-    lv.addSpacing(6)
-    lv.addWidget(move)
     mid.addWidget(left)
     rule = QtWidgets.QFrame()
     rule.setFixedWidth(1)
@@ -251,7 +253,7 @@ def window(state: str, width: int, height: int) -> QtWidgets.QWidget:
 def render(out: str, light: bool) -> None:
     theme.apply_theme(APP, light=light)       # applies only; never saves the machine-wide preference
     name = "light" if light else "dark"
-    for width, height in ((1280, 900), (2560, 1400)):
+    for width, height in (DEFAULT_SIZE, (2560, 1400)):
         for state in ("setup", "armed"):
             save(window(state, width, height), os.path.join(out, f"window-{name}-{state}-{width}.png"))
         bars = []
@@ -292,7 +294,7 @@ def render(out: str, light: bool) -> None:
     col.addWidget(camera_panel(locked=True))
     wrap = QtWidgets.QWidget()
     wrap.setLayout(col)
-    wrap.setFixedWidth(392)
+    wrap.setFixedWidth(COL)
     pg_.addWidget(wrap, 0, 0, 3, 1)
 
     col2 = QtWidgets.QVBoxLayout()
@@ -310,15 +312,15 @@ def render(out: str, light: bool) -> None:
             r.show_progress(True, "loaded", 48, "armed")
             r.set_current(2)
             r.buttons[1].setFocus()
-        r.setFixedWidth(392)
+        r.setFixedWidth(COL)
         col2.addWidget(r)
     col2.addWidget(label("Jog pad", role="caption"))
     j = JogPad()
-    j.setFixedWidth(392)
+    j.setFixedWidth(COL)
     col2.addWidget(j)
     col2.addWidget(label("Jog pad, locked", role="caption"))
     j2 = JogPad()
-    j2.setFixedWidth(392)
+    j2.setFixedWidth(COL)
     j2.set_moves_enabled(False, "A raster is active: stop it before moving the stage by hand.")
     col2.addWidget(j2)
     col2.addWidget(label("Log line, newest message is a refusal", role="caption"))
@@ -330,7 +332,7 @@ def render(out: str, light: bool) -> None:
     wrap2.setLayout(col2)
     wrap2.setFixedWidth(760)
     pg_.addWidget(wrap2, 0, 1, 3, 1)
-    save(parts, os.path.join(out, f"parts-{name}.png"), (1240, 1250))
+    save(parts, os.path.join(out, f"parts-{name}.png"), (COL + 760 + 64, 1250))
     focus_sheet(os.path.join(out, f"focus-{name}.png"))
 
 
@@ -351,13 +353,13 @@ def focus_sheet(path: str) -> None:
     for attr, caption in (("exposure_box", "number box"), ("exposure_slider", "slider"),
                           ("mirror_x", "check box"), ("rotation", "drop-down"), ("save_btn", "button")):
         p = camera_panel()
-        grab_focused(p, getattr(p, attr), f"Focus: {caption}", (392, 560))
+        grab_focused(p, getattr(p, attr), f"Focus: {caption}", (COL, 560))
     r = StepRail()
-    grab_focused(r, r.buttons[1], "Focus: step", (392, 64))
+    grab_focused(r, r.buttons[1], "Focus: step", (COL, 64))
     j = JogPad()
-    grab_focused(j, j.arrow_buttons[(0, 1)], "Focus: jog arrow", (392, 190))
+    grab_focused(j, j.arrow_buttons[(0, 1)], "Focus: jog arrow", (COL, 190))
     cols = 4
-    cell_w = 392 + 24
+    cell_w = COL + 24
     rows = (len(shots) + cols - 1) // cols
     cell_h = 600
     img = QtGui.QImage(cols * cell_w, rows * cell_h, QtGui.QImage.Format_ARGB32)
@@ -369,7 +371,7 @@ def focus_sheet(path: str) -> None:
         x, y = (i % cols) * cell_w + 12, (i // cols) * cell_h + 8
         painter.drawText(x, y + 14, caption)
         pm.setDevicePixelRatio(1.0)
-        painter.drawPixmap(x, y + 22, pm.scaled(392, cell_h - 30, QtCore.Qt.KeepAspectRatio,
+        painter.drawPixmap(x, y + 22, pm.scaled(COL, cell_h - 30, QtCore.Qt.KeepAspectRatio,
                                                 QtCore.Qt.SmoothTransformation))
     painter.end()
     img.save(path)

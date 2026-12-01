@@ -85,6 +85,8 @@ class SetupStep(QtWidgets.QWidget):
             row.insertWidget(row.count() - 1, b)
         g.addLayout(row, 2, 0, 1, 2)
         g.addLayout(_row(self.restore_camera_btn), 3, 0, 1, 2)
+        for a, b in ((self.cancel_btn, self.restore_camera_btn), (self.restore_camera_btn, self.load_btn)):
+            QtWidgets.QWidget.setTabOrder(a, b)       # Tab as before: Cancel, this, then the files
 
         # The fit, read-only: stage [mm] = M [mm/px] · image [px] + b [mm].
         self.matrix = QtWidgets.QWidget()
@@ -105,7 +107,6 @@ class SetupStep(QtWidgets.QWidget):
                 mg.addWidget(v, row_i, c)
                 cells.append(v)
             self._m.append(cells)
-        mg.setColumnMinimumWidth(3, 0)
         self._scale = label("", role="small")
         self._scale.setToolTip("The mean length on the stage of one image px: the square root of |det M|.")
         mg.addWidget(self._scale, 3, 0, 1, 6)
