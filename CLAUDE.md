@@ -29,9 +29,9 @@ Steers the ablation laser spot over a target: two Thorlabs Z912 stages (KCube co
 ## Working in the repo
 
 - **Python:** the system `py -3.13` (PyQt5, pyqtgraph, pyzmq, pytest). `bbx_zmq` is an editable install of beambox-daq `src`; put another checkout's `src` first on `PYTHONPATH` to test against it.
-- **Tests** (whole folder, about 12 s; no hardware, camera SDK or socket; safe while the lab's GUI runs):
+- **Tests** (whole folder, about 18 s; no hardware or camera SDK; one socket test on free local ports, never 55535/55536; safe while the lab's GUI runs):
   `QT_QPA_PLATFORM=offscreen QT_QPA_FONTDIR=C:/Windows/Fonts ZMQ_V2_REQUIRED=1 py -3.13 -m pytest -q -p no:cacheprovider tests`.
-  They run the real controller with two in-memory motors (`tests/rig.py`), the real window offscreen with the fake camera, and BLACS's requests over `zmq_v2.InMemoryTransport` (`tests/test_blacs_link.py`). A test names, in its docstring, the harm it stops.
+  They run the real controller with two in-memory motors (`tests/rig.py`), the real window offscreen with the fake camera, and BLACS's requests over `zmq_v2.InMemoryTransport` (`tests/test_blacs_link.py`); `tests/test_main.py` runs `main()` itself in a new process, with the link on real sockets. A test names, in its docstring, the harm it stops.
 - **Screenshots:** `py -3.13 scripts/screenshot_window.py OUT_DIR` (simulated, offscreen, each state, both themes); `scripts/view_gallery.py` renders the view parts alone.
 
 ## Files

@@ -49,7 +49,7 @@ class RunStep(QtWidgets.QWidget):
         self.stop_btn = _button("Stop", "End the raster, BLACS's too; queued points are dropped. A move "
                                          "already under way finishes. Esc stops the GUI's own run only.")
         self.hand_btn = _button("Hand to BLACS", "BLACS steps the armed path from the point it is at.")
-        self.take_back_btn = _button("Take back", "Step the armed path here, from the point it is at.")
+        self.take_back_btn = _button("Take back", "The GUI takes the armed path from BLACS, at the point it is at. How to run says what comes next: Move on Step click waits for Step; By itself moves on at once, every period.")
         self.pause_btn = _button("Pause", "Hold the continuous run here, at the point it is at: How to "
                                           "run goes to Move on Step click. A move already under way finishes.")
         self.continue_btn = _button("Continue", "Run on by itself from the point the stage is at (or the one "

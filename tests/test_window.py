@@ -787,3 +787,19 @@ def test_an_old_defaults_file_loads_into_the_toggle_and_saves_the_same_keys(make
     assert (run["continuous"], run["delay_s"]) == (True, 0.5)
     win.run.apply_settings({"continuous": False})
     assert win.run.by_click.isChecked() and win.settings()["run"]["continuous"] is False
+
+
+def test_tab_never_stops_on_a_jog_arrow(make):
+    """Harm stopped: Tab went through all 8 jog arrows, so a Space typed after Tab moved the stage.
+    Walks Tab through the real window and checks no stop is an arrow."""
+    _rig, win = make()
+    QtWidgets.QApplication.setActiveWindow(win)
+    win.jog.step_box.setFocus()
+    pump()
+    arrows = {b for b, *_ in win.jog._arrows()}
+    stops = []
+    for _ in range(80):
+        QTest.keyClick(QtWidgets.QApplication.focusWidget(), QtCore.Qt.Key_Tab)
+        stops.append(QtWidgets.QApplication.focusWidget())
+    assert len(set(stops)) > 5                   # Tab moved through the window
+    assert not arrows & set(stops)

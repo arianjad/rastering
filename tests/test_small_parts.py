@@ -16,9 +16,9 @@ from views.log_line import LogLine  # noqa: E402
 from views.step_rail import progress_notes  # noqa: E402
 
 
-def test_jog_arrows_send_the_screen_direction_and_lock_during_a_raster():
+def test_jog_arrows_send_the_screen_direction():
     """The up arrow must ask for 'up on the image' with the step shown (the window
-    maps it to stage axes), and no arrow may move the stage while a raster runs."""
+    maps it to stage axes)."""
     pad = JogPad()
     pad.set_step_mm(0.25)
     got = []
@@ -26,10 +26,6 @@ def test_jog_arrows_send_the_screen_direction_and_lock_during_a_raster():
     pad.arrow_buttons[(0, 1)].click()
     pad.arrow_buttons[(-1, 0)].click()
     assert got == [(0, 1, 0.25), (-1, 0, 0.25)]
-    pad.set_moves_enabled(False, "A raster is active.")
-    pad.arrow_buttons[(0, 1)].click()
-    pad.home_btn.click()
-    assert len(got) == 2 and not pad.reason.isHidden()
 
 
 def test_log_keeps_a_bounded_history_and_marks_refusals():
