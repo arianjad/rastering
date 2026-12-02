@@ -237,26 +237,26 @@ def test_a_move_without_a_calibration_or_with_no_numbers_moves_nothing(tmp_path)
 
 
 @pytest.mark.parametrize("what", ["move", "move_to_next"])
-def test_a_move_that_takes_too_long_says_it_is_still_queued_and_will_run(tmp_path, what):
+def test_a_move_that_takes_too_long_says_it_still_runs_and_the_shot_fires_where_the_stage_is(tmp_path, what):
     """Harm stopped: a move or move_to_next the stage does not finish within the time limit
     reaches BLACS as "failed", so people think the stage stayed where it was, but the queued move
-    runs a moment later (the spot moves under the next shot); after a late step nobody knows that
-    point got no shot. The answer is TIMEOUT command_timeout, says the move is still queued and
-    will run (for a step: that point gets no shot), and the stage does move once free."""
+    runs a moment later (the spot moves under the shot). The answer is TIMEOUT command_timeout,
+    says the move still runs and this shot fires where the stage is (BLACS runs the shot on a
+    TIMEOUT), and the stage does move once free."""
     g = Rig(tmp_path, blacs=True)
     try:
         g.plan()
         g.x.gate = threading.Event()                       # the stage is busy
         if what == "move":
             reply = g.blacs.program("laser_raster_xy", [500.0, 600.0], timeout_sec=0.2)
-            words = ("the stage did not finish the move to (500, 600) px within 0.2 s; the move is still "
-                     "queued and will run")
+            words = ("the stage did not finish the move to (500, 600) px within 0.2 s; the move still "
+                     "runs, and this shot fires where the stage is (it may be on the way)")
             want = 5.0
         else:
             _ok(g.blacs.program("arm_raster", 0))
             reply = g.blacs.program("move_to_next", 1, timeout_sec=0.2)
-            words = ("the stage did not reach the next point within 0.2 s; the move is still queued and "
-                     "will run, and that point gets no shot (BLACS's next step goes past it)")
+            words = ("the stage did not reach the next point within 0.2 s; the move still runs, and "
+                     "this shot fires where the stage is (it may be on the way)")
             want = 1.0                                     # PATH[0]: 100 px -> 1.0 mm
         assert _err(reply) == ("TIMEOUT", "command_timeout", words)
         g.x.gate.set()                                     # the stage is free again
