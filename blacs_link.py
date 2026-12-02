@@ -21,9 +21,10 @@ sends every value as a float (arm_raster 0.0, move_to_next 1.0), as RaX does.
     PROGRAM_VALUE disarm_raster 1           the GUI steps the raster BLACS had: {disarmed}
                                             (false: BLACS had none; a GUI run goes on)
     CHECK_VALUE laser_raster_x_coord[_monitor]   where the stage is [px] (also _y_)
-A move waits up to args.timeout_sec (default 10 s; the BeamBox BLACS sends its own); a move not
-done by then answers TIMEOUT command_timeout and still runs: BLACS's shot fires where the stage
-is, which may be on the way. A move done with a warning (outside the
+A move waits up to args.timeout_sec (default 10 s; the BeamBox BLACS sends its own, longer than
+a two-axis move's own limit, config.py move_timeout_s per axis). A move not done by then waited
+behind another stage job (a device home, the window's moves): it answers TIMEOUT command_timeout,
+stays queued and runs when the stage is free; BLACS's shot fires where the stage is. A move done with a warning (outside the
 travel; while the raster is armed for BLACS or a continuous run goes) answers SUCCESS with the
 words in a `warning` key: the GUI does what the sequence asks and says what it cost.
 
@@ -39,7 +40,7 @@ Additions to upstream (RaX's own BLACS still works with them), and one removal:
 - move_to_next answers wrapped: true on the step from the last point back to point 0. It never
   answers finished: true (in RaX that means "path used up, nothing moved, arm again"; this path
   loops).
-- The PUB socket has its own thread, so the heartbeat keeps coming while a request waits up to
+- The PUB socket has its own thread, so the heartbeat keeps coming while a request waits
   for a move (upstream publishes from the request thread and goes quiet meanwhile).
 - shots_per_step is not served: the BeamBox BLACS sends none (its sequence asks for each step).
   RaX's BLACS only logs the UNKNOWN_CONNECTION answer and steps as before.
@@ -124,8 +125,8 @@ class RaxLink(RemoteControlServerBase):
         else:
             raise Refused("invalid_frame", f"frame must be 'pixel' or 'motor'; got {frame!r}")
         res = _wait(future, limit, f"the stage did not finish the move to ({x:g}, {y:g}) {unit} within "
-                                   f"{limit:g} s; the move still runs, and this shot fires where the stage is "
-                                   "(it may be on the way)")
+                                   f"{limit:g} s: it waited behind another stage job. It still runs when the "
+                                   "stage is free; until then the stage is where it was, or on the way")
         return {"warning": res.warning} if res.warning else {}
 
     def _move_axis(self, k: int, value, limit: float) -> Dict[str, Any]:
@@ -143,9 +144,9 @@ class RaxLink(RemoteControlServerBase):
         except Refused:              # not armed for BLACS: answer where the stage is, move nothing
             return self._not_stepped()
         try:
-            res = _wait(future, limit, f"the stage did not reach the next point within {limit:g} s; the move "
-                                       "still runs, and this shot fires where the stage is (it may be on "
-                                       "the way)")
+            res = _wait(future, limit, f"the stage did not reach the next point within {limit:g} s: the step "
+                                       "waited behind another stage job. It still runs when the stage is free; "
+                                       "this shot fires where the stage is now (where it was, or on the way)")
         except Refused as r:
             raise Refused(r.code if r.code == "command_timeout" else "raster_step_failed", r.words) from None
         return {**self._point_meta(i, n, pt), "wrapped": wrapped, **({"warning": res.warning} if res.warning else {})}

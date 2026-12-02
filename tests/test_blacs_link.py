@@ -237,26 +237,28 @@ def test_a_move_without_a_calibration_or_with_no_numbers_moves_nothing(tmp_path)
 
 
 @pytest.mark.parametrize("what", ["move", "move_to_next"])
-def test_a_move_that_takes_too_long_says_it_still_runs_and_the_shot_fires_where_the_stage_is(tmp_path, what):
+def test_a_move_that_takes_too_long_says_it_waited_and_still_runs(tmp_path, what):
     """Harm stopped: a move or move_to_next the stage does not finish within the time limit
     reaches BLACS as "failed", so people think the stage stayed where it was, but the queued move
     runs a moment later (the spot moves under the shot). The answer is TIMEOUT command_timeout,
-    says the move still runs and this shot fires where the stage is (BLACS runs the shot on a
-    TIMEOUT), and the stage does move once free."""
+    says the move waited behind another stage job and still runs (for a step: this shot fires where
+    the stage is; BLACS runs the shot on a TIMEOUT), and the stage does move once free."""
     g = Rig(tmp_path, blacs=True)
     try:
         g.plan()
         g.x.gate = threading.Event()                       # the stage is busy
         if what == "move":
             reply = g.blacs.program("laser_raster_xy", [500.0, 600.0], timeout_sec=0.2)
-            words = ("the stage did not finish the move to (500, 600) px within 0.2 s; the move still "
-                     "runs, and this shot fires where the stage is (it may be on the way)")
+            words = ("the stage did not finish the move to (500, 600) px within 0.2 s: it waited behind "
+                     "another stage job. It still runs when the stage is free; until then the stage is "
+                     "where it was, or on the way")
             want = 5.0
         else:
             _ok(g.blacs.program("arm_raster", 0))
             reply = g.blacs.program("move_to_next", 1, timeout_sec=0.2)
-            words = ("the stage did not reach the next point within 0.2 s; the move still runs, and "
-                     "this shot fires where the stage is (it may be on the way)")
+            words = ("the stage did not reach the next point within 0.2 s: the step waited behind "
+                     "another stage job. It still runs when the stage is free; this shot fires where the "
+                     "stage is now (where it was, or on the way)")
             want = 1.0                                     # PATH[0]: 100 px -> 1.0 mm
         assert _err(reply) == ("TIMEOUT", "command_timeout", words)
         g.x.gate.set()                                     # the stage is free again
@@ -358,7 +360,7 @@ def test_the_live_state_has_rax_topics_and_words(tmp_path):
 
 
 def test_the_heartbeat_keeps_coming_while_a_move_is_waited_for(tmp_path, monkeypatch):
-    """Harm stopped: while BLACS's request waits up to 10 s for a move, the GUI stops publishing
+    """Harm stopped: while BLACS's request waits for a move, the GUI stops publishing
     (upstream publishes from the request thread), so BLACS's tab says "no heartbeat" and the shot's
     monitor values are stale. The publisher has its own thread: heartbeats arrive during the wait."""
     monkeypatch.setattr(blacs_link, "PUB_PERIOD_S", 0.01)
