@@ -67,7 +67,7 @@ def build(cfg: config.AppConfig, *, here: str = HERE, remember_theme=None):
     from calibration import remembered_calibration_path
     from camera_thorlabs import ThorCameraThread
     from raster_controller import create_controller, data_files
-    from window import DEFAULT_SIZE, RasterWindow
+    from window import RasterWindow
 
     files = data_files(cfg, here)
     os.makedirs(os.path.dirname(files.pointer), exist_ok=True)
@@ -112,6 +112,7 @@ def main(argv=None) -> int:
     cfg = app_config(args)
 
     import theme
+    from window import DEFAULT_SIZE
     theme.setup_high_dpi()
     app = QtWidgets.QApplication(sys.argv[:1])
     theme.apply_theme(app, light=theme.load_light_pref())
