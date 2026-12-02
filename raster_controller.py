@@ -235,8 +235,10 @@ class SystemController(QObject):
             snap = self._session.snapshot()
         self.raster_changed.emit(snap)
         if taken and plan.delay_s != old.delay_s:
-            self.message.emit("info", f"The armed raster now moves by itself every {plan.delay_s:g} s "
-                                      "(from its next point).")
+            self.message.emit("info", (
+                f"The raster now moves by itself every {plan.delay_s:g} s (from its next point)."
+                if snap.state == RUNNING else
+                f"The armed raster will move every {plan.delay_s:g} s when it runs by itself."))
 
     def arm(self, *, for_blacs: bool = False) -> Result:
         """Arm the pending plan: a continuous run starts at once; otherwise it is stepped at the

@@ -6,6 +6,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -98,24 +99,55 @@ def test_a_failed_save_of_the_defaults_leaves_the_old_file_whole(tmp_path):
 
 
 
-# Runs in its own process: main() makes the QApplication, so it cannot share this one.
+# Runs in its own process: main() makes the QApplication, so it cannot share this one. The BLACS
+# link is on, as in the lab's launch, on the free ports given; the event loop is replaced by what
+# BLACS does first: a PING on the request port, then a wait for the heartbeat on the live port.
 _RUN_MAIN = """
-import sys
+import dataclasses, sys, time
+import zmq
 from PyQt5 import QtWidgets
+from bbx_zmq.zmq_v2 import ZmqReqTransport, encode_request, parse_envelope
 import main_rastering
-QtWidgets.QApplication.exec_ = lambda self: 0          # no event loop: main returns at once
-real_build = main_rastering.build
-main_rastering.build = lambda cfg, **kw: real_build(cfg, here=sys.argv[1], **kw)
-sys.exit(main_rastering.main(["--simulate", "--no-blacs"]))
+
+here, req_port, pub_port = sys.argv[1], sys.argv[2], sys.argv[3]
+real_app_config, real_build = main_rastering.app_config, main_rastering.build
+main_rastering.app_config = lambda args: dataclasses.replace(
+    real_app_config(args), network=dataclasses.replace(
+        real_app_config(args).network, zmq_bind="tcp://127.0.0.1:" + req_port,
+        pub_bind="tcp://127.0.0.1:" + pub_port))
+main_rastering.build = lambda cfg, **kw: real_build(cfg, here=here, **kw)
+
+def blacs_first_contact(app):
+    req = ZmqReqTransport("tcp://127.0.0.1:" + req_port)
+    req.send(encode_request("PING", request_id=1))
+    print("PING", parse_envelope(req.recv(timeout_ms=5000)).get("status"))
+    sub = zmq.Context.instance().socket(zmq.SUB)
+    sub.setsockopt(zmq.RCVTIMEO, 5000)
+    sub.setsockopt_string(zmq.SUBSCRIBE, "heartbeat")
+    sub.connect("tcp://127.0.0.1:" + pub_port)
+    print("LIVE", sub.recv_string())
+    req.close(); sub.close(0)
+    return 0
+
+QtWidgets.QApplication.exec_ = blacs_first_contact
+sys.exit(main_rastering.main(["--simulate"]))
 """
 
 
-def test_main_starts_the_simulated_gui_and_returns(tmp_path):
+def _free_port() -> str:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return str(s.getsockname()[1])
+
+
+def test_main_starts_the_simulated_gui_and_serves_blacs(tmp_path):
     """Harm stopped: main() used a name it never imported (DEFAULT_SIZE, imported only in build), so
-    the GUI crashed at every launch while every test passed: the tests call build(), never main().
-    This runs main() itself in a new process, simulated, no BLACS link, its files in tmp_path."""
+    the GUI crashed at every launch while every test passed: the tests call build(), never main(),
+    and never make the link's real sockets. This runs main() itself in a new process, simulated,
+    with the BLACS link on real sockets (free ports, not the lab's), its files in tmp_path."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
-    done = subprocess.run([sys.executable, "-c", _RUN_MAIN, str(tmp_path)], cwd=root, env=env,
-                          capture_output=True, text=True, timeout=60)
+    done = subprocess.run([sys.executable, "-c", _RUN_MAIN, str(tmp_path), _free_port(), _free_port()],
+                          cwd=root, env=env, capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.splitlines() == ["PING SUCCESS", "LIVE heartbeat"], done.stdout + done.stderr[-2000:]

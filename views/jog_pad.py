@@ -84,6 +84,7 @@ class JogPad(QtWidgets.QWidget):
                 b.setProperty("kind", "icon")
                 b.setIconSize(QtCore.QSize(20, 20))
                 b.setFixedSize(BUTTON_PX, BUTTON_PX)
+                b.setFocusPolicy(QtCore.Qt.NoFocus)    # never on Tab: one Space there would move the stage
                 b.setAccessibleName(f"Jog {name}{' coarse' if coarse else ''}")
                 b.clicked.connect(lambda _=False, dx=dx, dy=dy, box=box:
                                   self.jog_requested.emit(dx, dy, float(box.value())))
