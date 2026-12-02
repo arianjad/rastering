@@ -6,6 +6,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import subprocess
 import sys
 import time
 
@@ -94,3 +95,27 @@ def test_a_failed_save_of_the_defaults_leaves_the_old_file_whole(tmp_path):
         pass
     with open(path) as f:
         assert f.read() == before
+
+
+
+# Runs in its own process: main() makes the QApplication, so it cannot share this one.
+_RUN_MAIN = """
+import sys
+from PyQt5 import QtWidgets
+import main_rastering
+QtWidgets.QApplication.exec_ = lambda self: 0          # no event loop: main returns at once
+real_build = main_rastering.build
+main_rastering.build = lambda cfg, **kw: real_build(cfg, here=sys.argv[1], **kw)
+sys.exit(main_rastering.main(["--simulate", "--no-blacs"]))
+"""
+
+
+def test_main_starts_the_simulated_gui_and_returns(tmp_path):
+    """Harm stopped: main() used a name it never imported (DEFAULT_SIZE, imported only in build), so
+    the GUI crashed at every launch while every test passed: the tests call build(), never main().
+    This runs main() itself in a new process, simulated, no BLACS link, its files in tmp_path."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    done = subprocess.run([sys.executable, "-c", _RUN_MAIN, str(tmp_path)], cwd=root, env=env,
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr[-2000:]
